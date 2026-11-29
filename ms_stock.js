@@ -218,11 +218,11 @@
   const kpi = (label, val, sub, cls) => `<div class="${card}"><div class="text-xs font-bold text-stone-500">${label}</div><div class="mt-1 text-xl font-extrabold tabular-nums ${cls || 'text-stone-900'}">${val}</div><div class="text-xs text-stone-500 mt-0.5">${sub || ''}</div></div>`;
   const tableWrap = (head, rows, empty, cols) => `<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-sm"><thead><tr>${head}</tr></thead><tbody>${rows || `<tr><td colspan="${cols}" class="py-6 text-center text-xs text-stone-400">${empty}</td></tr>`}</tbody></table></div>`;
 
-  // 회전일 색 (v1.16, 사용자 지정): 30일대까지 빨강 · 31~60일 주황 · 61~90일 노랑 · 91일 이상 초록 — 둥근 테두리로 감쌈
+  // 회전일 색 (v1.16, 사용자 지정): 30일대까지 빨강 · 31~60일 주황 · 61~90일 노랑 · 91일 이상 초록 — 둥근 색 바탕(테두리 선 없음)
   //  소수점 값은 내림해서 구간을 정함(예: 30.9일 = 빨강, 60.5일 = 주황)
   function rotPill(rot) {
-    const d = Math.floor(rot), c = d <= 30 ? 'border-rose-400 bg-rose-50 text-rose-700' : d <= 60 ? 'border-orange-400 bg-orange-50 text-orange-700' : d <= 90 ? 'border-yellow-400 bg-yellow-50 text-yellow-800' : 'border-emerald-400 bg-emerald-50 text-emerald-700';
-    return `<span class="inline-block px-2.5 py-0.5 rounded-full border-2 font-extrabold tabular-nums whitespace-nowrap ${c}">${num(rot)}일</span>`;
+    const d = Math.floor(rot), c = d <= 30 ? 'bg-rose-100 text-rose-700' : d <= 60 ? 'bg-orange-100 text-orange-700' : d <= 90 ? 'bg-yellow-100 text-yellow-800' : 'bg-emerald-100 text-emerald-700';
+    return `<span class="inline-block px-2.5 py-0.5 rounded-full font-extrabold tabular-nums whitespace-nowrap ${c}">${num(rot)}일</span>`;
   }
   function orderTable(C, limit) {
     const list = C.items.filter((it) => it.rot != null).sort((a, b) => a.rot - b.rot || b.short30 - a.short30);
