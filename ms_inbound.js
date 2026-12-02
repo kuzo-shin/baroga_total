@@ -1,5 +1,5 @@
 // ============================================================================
-// [VERSION: ms_inbound.js v1.22 - 2026-12-01 누적 운임: 회송 운임도 보고 있는 달만 합산(다른 달 회송이 섞이던 오류) / ms_inbound.js v1.21 - 2026-11-27 새 주소에서는 DB 버튼이 Cloudflare 저장 상태 안내 / ms_inbound.js v1.20 - 2026-11-27 DB 요청을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.19 - 2026-11-26 UI 통일: 화면 폭 · 표 머리 · 글자 크기 · 이모지를 선 아이콘으로 / v1.18 - 2026-11-25 메뉴 이름을 '제품 출고'로 · 5. 직출고(수기 등록·수정·삭제) 추가, 생산 재고에 직출고로 반영 / v1.17 - 2026-11-24 자동 저장 삭제: [DB 저장](Ctrl+S)을 눌러야 DB에 저장 · 저장 안 된 변경은 상태 배지에 표시, 새로고침 전 확인 / v1.16 - 2026-11-21 엠즈 단가 기준을 제품단가 '엠즈 매입가(PK)'로 통일 (기존: 출고가×PK입수) / v1.15 - 2026-11-21 생산일지 생지 재고 차감용 입고 기록 제공 / v1.14 - 2026-11-20 3~5단계 (매입일자 기준·입고확정 명칭·한국시간 날짜·레시피 정확일치 연결·옛 판매금액 미사용·월별 정산 단가 확정) / v1.13 2단계 보안 (DB 요청에 접속 코드 첨부 · SRM 계정정보 삭제 · 화면 출력 이스케이프) / v1.12 1단계 데이터 손실 방지 (저장 응답 확인 · 리비전 충돌 방지 · 기본 데이터 자동탑재 제거 · 재업로드 시 수동입력 보존 · 운임 0원 버그)]
+// [VERSION: ms_inbound.js v1.23 - 2026-12-03 직출고: 저장된 거래명세서를 자동 반영(읽기 전용 줄, 거래명세서에서 고침) / ms_inbound.js v1.22 - 2026-12-01 누적 운임: 회송 운임도 보고 있는 달만 합산(다른 달 회송이 섞이던 오류) / ms_inbound.js v1.21 - 2026-11-27 새 주소에서는 DB 버튼이 Cloudflare 저장 상태 안내 / ms_inbound.js v1.20 - 2026-11-27 DB 요청을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.19 - 2026-11-26 UI 통일: 화면 폭 · 표 머리 · 글자 크기 · 이모지를 선 아이콘으로 / v1.18 - 2026-11-25 메뉴 이름을 '제품 출고'로 · 5. 직출고(수기 등록·수정·삭제) 추가, 생산 재고에 직출고로 반영 / v1.17 - 2026-11-24 자동 저장 삭제: [DB 저장](Ctrl+S)을 눌러야 DB에 저장 · 저장 안 된 변경은 상태 배지에 표시, 새로고침 전 확인 / v1.16 - 2026-11-21 엠즈 단가 기준을 제품단가 '엠즈 매입가(PK)'로 통일 (기존: 출고가×PK입수) / v1.15 - 2026-11-21 생산일지 생지 재고 차감용 입고 기록 제공 / v1.14 - 2026-11-20 3~5단계 (매입일자 기준·입고확정 명칭·한국시간 날짜·레시피 정확일치 연결·옛 판매금액 미사용·월별 정산 단가 확정) / v1.13 2단계 보안 (DB 요청에 접속 코드 첨부 · SRM 계정정보 삭제 · 화면 출력 이스케이프) / v1.12 1단계 데이터 손실 방지 (저장 응답 확인 · 리비전 충돌 방지 · 기본 데이터 자동탑재 제거 · 재업로드 시 수동입력 보존 · 운임 0원 버그)]
 // 바로가 공장 통합 관리 시스템 - 제품 출고 모듈 (ms_inbound.js) : 엠즈 출고(엠즈 입고 엑셀 업로드) + 직출고(수기 등록)
 // ============================================================================
 (function () {
@@ -282,12 +282,15 @@
     window.mountMsInboundApp = mountMsInboundApp;
     window.exportMsInboundExcel = downloadSettlementExcel;
     // [생산일지] 생지 재고 차감용: 엠즈 입고(=공장의 엠즈 출고) 기록과 엠즈 상품코드→제품 품목코드 연결, 그리고 직출고 기록(directs)
+    // 거래명세서(DB에 저장된 것)에서 자동으로 만들어지는 직출고. 이 메뉴 DB에는 저장하지 않고 볼 때마다 거래명세서에서 읽음
+    function invoiceDirects() { try { const r = typeof window.barogaInvoiceDirects === 'function' ? window.barogaInvoiceDirects() : null; if (r && Array.isArray(r.records)) return { loaded: !!r.loaded, records: r.records }; } catch (e) {} return { loaded: false, records: [] }; }
     function readLocalJson(key, fallback) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v == null ? fallback : v; } catch (e) { return fallback; } }
     window.barogaMsStockFeed = function () {
       const recs = msDbLoaded ? records : readLocalJson(STORAGE_KEY, []);
       const links = msDbLoaded ? recipeLinks : readLocalJson(RECIPE_LINKS_STORAGE_KEY, {});
       const dirs = msDbLoaded ? directRecords : readLocalJson(DIRECT_STORAGE_KEY, []);
-      return { loaded: msDbLoaded, records: Array.isArray(recs) ? recs : [], links: links && typeof links === 'object' ? links : {}, directs: Array.isArray(dirs) ? dirs : [] };
+      const inv = invoiceDirects();
+      return { loaded: msDbLoaded, records: Array.isArray(recs) ? recs : [], links: links && typeof links === 'object' ? links : {}, directs: (Array.isArray(dirs) ? dirs : []).concat(inv.records), invoiceLoaded: inv.loaded };
     };
     window.MSInbound = {
       downloadSettlementExcel, setDirectField, setDirectItem, addDirectRow, removeDirectRow, addDirectRecord, editDirect, cancelDirectEdit, deleteDirect, pullFromCloud, pushToCloud, openCloudModal, closeCloudModal, openGuideModal, closeGuideModal, copyAccountInfo, saveCloudConfig, openConfirmModal, closeConfirmModal, handleFiles, renderAll, switchMainView, toggleAllCards, toggleCard, toggleRecordStatus, setFilter, selectReturnReason, addReturnRecord, requestDeleteReturn, requestDeleteRecord, handlePriceExcel, editUnitPriceModal, editRecordField, closeEditModal, clearEditField, saveEditModal, setItemUnitPrice, setItemRecipeCode, autoMatchRecipeCodes, showToast, exportData, importData, lockMonthPrices, unlockMonthPrices
@@ -393,7 +396,8 @@
           <span class="text-xs font-bold text-stone-500 w-6">PK</span>
           <button type="button" onclick="window.MSInbound.removeDirectRow(${i})" title="이 줄 지우기" class="w-8 h-8 flex items-center justify-center rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>`).join('');
-      const sorted = directRecords.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      const inv = invoiceDirects();
+      const sorted = directRecords.concat(inv.records).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
       const totalPk = sorted.reduce((s, r) => s + (r.items || []).reduce((x, it) => x + (Number(it.pk) || 0), 0), 0);
       const listHtml = sorted.length ? sorted.map((r) => { const sum = (r.items || []).reduce((x, it) => x + (Number(it.pk) || 0), 0); return `<tr class="border-b border-stone-100 align-top">
           <td class="py-2 px-2 font-bold tabular-nums whitespace-nowrap">${escapeHtml(r.date)}</td>
@@ -401,14 +405,14 @@
           <td class="py-2 px-2">${(r.items || []).map((it) => `<div class="flex justify-between gap-3"><span>${escapeHtml(it.name)}</span><b class="tabular-nums whitespace-nowrap">${fmt(it.pk)} PK</b></div>`).join('')}</td>
           <td class="py-2 px-2 text-right font-extrabold tabular-nums whitespace-nowrap">${fmt(sum)} PK</td>
           <td class="py-2 px-2 text-xs text-stone-500">${escapeHtml(r.memo || '')}</td>
-          <td class="py-2 px-2 text-center whitespace-nowrap"><button type="button" onclick="window.MSInbound.editDirect('${escapeHtml(r.id)}')" class="px-2 py-1 rounded-lg border border-stone-200 text-xs font-bold hover:bg-stone-50 cursor-pointer">수정</button> <button type="button" onclick="window.MSInbound.deleteDirect('${escapeHtml(r.id)}')" class="px-2 py-1 rounded-lg border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-50 cursor-pointer">삭제</button></td></tr>`; }).join('') : '<tr><td colspan="6" class="py-8 text-center text-xs text-stone-400">등록된 직출고가 없습니다.</td></tr>';
+          <td class="py-2 px-2 text-center whitespace-nowrap">${r.auto ? '<span class="px-2 py-1 rounded-lg bg-stone-100 text-stone-600 text-xs font-bold" title="거래명세서에서 자동으로 잡힌 줄입니다. 고치거나 지우려면 거래명세서 메뉴에서 하세요">거래명세서 자동</span>' : `<button type="button" onclick="window.MSInbound.editDirect('${escapeHtml(r.id)}')" class="px-2 py-1 rounded-lg border border-stone-200 text-xs font-bold hover:bg-stone-50 cursor-pointer">수정</button> <button type="button" onclick="window.MSInbound.deleteDirect('${escapeHtml(r.id)}')" class="px-2 py-1 rounded-lg border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-50 cursor-pointer">삭제</button>`}</td></tr>`; }).join('') : '<tr><td colspan="6" class="py-8 text-center text-xs text-stone-400">등록된 직출고가 없습니다.</td></tr>';
       box.innerHTML = `
         <datalist id="msi_directProductList">${prods.map((p) => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.code)}</option>`).join('')}</datalist>
         <datalist id="msi_directToList">${tos.map((t) => `<option value="${escapeHtml(t)}"></option>`).join('')}</datalist>
         <div class="bg-white p-4 sm:p-5 rounded-2xl border border-stone-200/80 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
             <div><h3 class="text-base font-extrabold text-stone-900">${D.id ? '직출고 수정' : '직출고 등록'} <span class="text-xs font-bold text-stone-500">(엠즈를 거치지 않고 공장에서 바로 나간 제품)</span></h3>
-            <p class="text-xs text-stone-500 mt-0.5">등록하면 생산 재고에서 <b>직출고</b>로 빠집니다. 수량은 PK로 적습니다.</p></div>
+            <p class="text-xs text-stone-500 mt-0.5">등록하면 생산 재고에서 <b>직출고</b>로 빠집니다. 수량은 PK로 적습니다. <b>거래명세서를 저장하면 자동으로 잡히니</b> 같은 출고를 여기에 또 적지 마세요.</p>${inv.loaded ? '' : '<p class="text-xs text-amber-800 mt-0.5">거래명세서를 아직 불러오지 못해 자동 줄이 보이지 않을 수 있습니다. 거래명세서 메뉴를 한 번 열어 주세요.</p>'}</div>
             ${prods.length ? '' : '<span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">품목 목록을 불러오지 못했습니다 — 제품단가 메뉴를 한 번 열어 주세요</span>'}
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
@@ -687,7 +691,7 @@
       const badge = document.getElementById('msi_returnTabCountBadge');
       if (badge) badge.textContent = returnRecords.length;
       const dBadge = document.getElementById('msi_directTabCountBadge');
-      if (dBadge) dBadge.textContent = directRecords.length;
+      if (dBadge) dBadge.textContent = directRecords.length + invoiceDirects().records.length;
     }
 
     // 상단 TOP 10 간략 가로 막대그래프 위젯 렌더링 (pk 기준, 1열 가로 나열)
