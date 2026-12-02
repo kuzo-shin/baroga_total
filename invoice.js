@@ -1,9 +1,9 @@
-// [VERSION: invoice.js v1.5 - 2026-11-27 새 주소에서는 DB 버튼이 Cloudflare 저장 상태 안내 / invoice.js v1.4 - 2026-11-27 DB 연결을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.3 - 2026-11-26 UI 통일: 상단 버튼 크기 · [DB 저장] 초록 / v1.2 - 2026-11-25 품목 칸 뒤에 로고 워터마크 / v1.1 - 2026-11-25 납기일 기본값 = 발주일(따로 고르기 전에는 발주일을 따라감) · 글꼴 굵게 · 기본 정보(등록번호·대표자명·주소·업태/종목·연락처·참고사항)는 DB에서 자동 채움 / v1.0 - 2026-11-25 신규: 거래명세서 작성(A4) · PDF 다운로드 · 인쇄 · DB 저장]
+// [VERSION: invoice.js v1.6 - 2026-12-03 품명을 고르면 규격에 BOX 입수량(예: 40ea*6pk/box) 자동 입력 — 제품 출고의 엠즈 상품명에서 읽음 / invoice.js v1.5 - 2026-11-27 새 주소에서는 DB 버튼이 Cloudflare 저장 상태 안내 / invoice.js v1.4 - 2026-11-27 DB 연결을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.3 - 2026-11-26 UI 통일: 상단 버튼 크기 · [DB 저장] 초록 / v1.2 - 2026-11-25 품목 칸 뒤에 로고 워터마크 / v1.1 - 2026-11-25 납기일 기본값 = 발주일(따로 고르기 전에는 발주일을 따라감) · 글꼴 굵게 · 기본 정보(등록번호·대표자명·주소·업태/종목·연락처·참고사항)는 DB에서 자동 채움 / v1.0 - 2026-11-25 신규: 거래명세서 작성(A4) · PDF 다운로드 · 인쇄 · DB 저장]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 거래명세서 (invoice.js)
 //  - A4 거래명세서를 화면에서 바로 작성하고 PDF로 내려받거나 인쇄
 //  - 발주번호: 작성일 기준 YYMMDD-01 (뒤 번호는 수정 가능, 같은 날 다음 번호 자동)
-//  - 품명: 제품단가 메뉴의 품목(엠즈 매입/판매가 표)에서 고르면 단위 PK와 엠즈 판매가(PK)를 불러옴. 그 밖의 상품은 직접 입력
+//  - 품명: 제품단가 메뉴의 품목(엠즈 매입/판매가 표)에서 고르면 단위 PK와 엠즈 판매가(PK), 규격(BOX 입수량)을 불러옴. 그 밖의 상품은 직접 입력
 //  - 공급가액 = 수량 × 단가 · 합계 · 부가세(합계의 10%, 원 단위 반올림) · 총합계 자동 계산
 //  - 자료 형식(payload): { v:1, docs:[ 명세서 ], cfg:{ defaults:{ 참조·지불조건·등록번호·상호·대표자명·주소·업태/종목·연락처·안내문·참고사항 } } }
 //  - 저장: [DB 저장](Ctrl+S)을 눌러야 DB에 올라감 (자동 저장 없음)
@@ -70,6 +70,24 @@
     return out;
   }
   const findProduct = (name) => { const n = String(name || '').trim(); return n ? products().find((p) => p.name === n) : null; };
+
+  // ---------- 규격(BOX 입수량): 제품 출고(엠즈 입고 기록)의 엠즈 상품명 끝 '_40ea*6pk/box'에서 읽음 ----------
+  //  제품 품목코드에 연결된 엠즈 상품이 여러 규격이면 자동으로 고르지 않고 후보만 돌려줌 (최근 출고 순)
+  function packSpecs(code) {
+    const c = String(code || '').trim(); if (!c) return [];
+    let f = null; try { f = typeof window.barogaMsStockFeed === 'function' ? window.barogaMsStockFeed() : null; } catch (e) { f = null; }
+    if (!f || !Array.isArray(f.records)) return [];
+    const links = f.links || {}, last = {};
+    f.records.forEach((r) => (r.items || []).forEach((it) => {
+      const linked = String((it.code && links[it.code]) || (it.name && links[it.name]) || '').trim();
+      if (linked !== c) return;
+      const m = String(it.name || '').match(/_([^_]+)$/), tail = m ? m[1].trim() : '';
+      const spec = /ea|pk|box/i.test(tail) ? tail : '';
+      if (!spec) return;
+      const d = String(r.date || ''); if (!(spec in last) || d > last[spec]) last[spec] = d;
+    }));
+    return Object.keys(last).sort((a, b) => last[b].localeCompare(last[a]));
+  }
 
   // ---------- DB ----------
   async function pull(showMsg) {
@@ -203,7 +221,7 @@
           <div class="bg-white rounded-2xl border border-stone-200/90 shadow-xs p-3 flex flex-col gap-2 text-xs text-stone-600 leading-relaxed">
             <h3 class="text-sm font-extrabold text-stone-900">작성 방법</h3>
             <div>· 명세서의 글자를 눌러 바로 고칩니다.</div>
-            <div>· <b>품명</b> 칸을 누르면 바로가 제품 목록이 나옵니다. 고르면 단위 PK와 <b>엠즈 판매가</b>가 들어갑니다. 목록에 없는 상품은 그냥 적으면 됩니다.</div>
+            <div>· <b>품명</b> 칸을 누르면 바로가 제품 목록이 나옵니다. 고르면 단위 PK, <b>엠즈 판매가</b>, 규격(BOX 입수량)이 들어갑니다. 목록에 없는 상품은 그냥 적으면 됩니다.</div>
             <div>· 공급가액·합계·부가세(10%)·총합계는 자동 계산됩니다.</div>
             <button type="button" onclick="Invoice.reloadPrices()" class="${BTN} justify-center"><i data-lucide="refresh-ccw" class="w-3.5 h-3.5"></i><span>엠즈 판매가 다시 불러오기</span></button>
             <button type="button" onclick="Invoice.saveDefaults()" class="${BTN} justify-center" title="참조·지불조건·등록번호·상호·대표자명·주소·업태/종목·연락처·안내문·참고사항을 새 명세서의 기본값으로 둡니다"><i data-lucide="bookmark" class="w-3.5 h-3.5"></i><span>지금 내용을 기본 정보로</span></button>
@@ -240,10 +258,13 @@
     const p = findProduct(name); if (!p || !cur.items[i]) return;
     const it = cur.items[i]; if (!it.unit) { it.unit = 'PK'; setCell(i, 'unit', 'PK'); }
     if (p.price > 0) { it.price = p.price; setCell(i, 'price', won(p.price)); } else toast(`'${p.name}'의 엠즈 판매가가 제품단가에 없습니다. 단가를 직접 입력해 주세요.`, 'info');
+    const specs = packSpecs(p.code);
+    if (specs.length === 1) { it.spec = specs[0]; setCell(i, 'spec', specs[0]); }
+    else if (specs.length > 1) toast(`'${p.name}'은 BOX 입수량이 ${specs.length}가지입니다 (${specs.join(' · ')}). 규격을 직접 골라 적어 주세요.`, 'info');
     refreshCalc();
   }
   function reloadPrices() {
-    let n = 0, miss = 0; cur.items.forEach((it, i) => { const p = findProduct(it.name); if (!p) return; if (p.price > 0) { if (numOf(it.price) !== p.price) n++; it.price = p.price; setCell(i, 'price', won(p.price)); } else miss++; });
+    let n = 0, miss = 0; cur.items.forEach((it, i) => { const p = findProduct(it.name); if (!p) return; if (!String(it.spec || '').trim()) { const sp = packSpecs(p.code); if (sp.length === 1) { it.spec = sp[0]; setCell(i, 'spec', sp[0]); } } if (p.price > 0) { if (numOf(it.price) !== p.price) n++; it.price = p.price; setCell(i, 'price', won(p.price)); } else miss++; });
     refreshCalc(); toast(`엠즈 판매가를 다시 불러왔습니다 (바뀐 줄 ${n}개${miss ? ` · 판매가 없는 품목 ${miss}개` : ''}).`, n ? 'success' : 'info');
   }
   function guardLeave() { return !curDirty() || window.confirm('작성 중인 명세서가 아직 저장되지 않았습니다.\n저장하지 않고 넘어가면 그 내용은 사라집니다. 계속할까요?'); }
