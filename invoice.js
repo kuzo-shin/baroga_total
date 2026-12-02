@@ -1,4 +1,4 @@
-// [VERSION: invoice.js v1.6 - 2026-12-03 품명을 고르면 규격에 BOX 입수량(예: 40ea*6pk/box) 자동 입력 — 제품 출고의 엠즈 상품명에서 읽음 / invoice.js v1.5 - 2026-11-27 새 주소에서는 DB 버튼이 Cloudflare 저장 상태 안내 / invoice.js v1.4 - 2026-11-27 DB 연결을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.3 - 2026-11-26 UI 통일: 상단 버튼 크기 · [DB 저장] 초록 / v1.2 - 2026-11-25 품목 칸 뒤에 로고 워터마크 / v1.1 - 2026-11-25 납기일 기본값 = 발주일(따로 고르기 전에는 발주일을 따라감) · 글꼴 굵게 · 기본 정보(등록번호·대표자명·주소·업태/종목·연락처·참고사항)는 DB에서 자동 채움 / v1.0 - 2026-11-25 신규: 거래명세서 작성(A4) · PDF 다운로드 · 인쇄 · DB 저장]
+// [VERSION: invoice.js v1.7 - 2026-12-03 저장된 거래명세서를 제품 출고의 직출고로 자동 반영(납기일 기준 · 제품단가 품목만 · 단위 PK) / invoice.js v1.6 - 2026-12-03 품명을 고르면 규격에 BOX 입수량(예: 40ea*6pk/box) 자동 입력 — 제품 출고의 엠즈 상품명에서 읽음 / invoice.js v1.5 - 2026-11-27 새 주소에서는 DB 버튼이 Cloudflare 저장 상태 안내 / invoice.js v1.4 - 2026-11-27 DB 연결을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.3 - 2026-11-26 UI 통일: 상단 버튼 크기 · [DB 저장] 초록 / v1.2 - 2026-11-25 품목 칸 뒤에 로고 워터마크 / v1.1 - 2026-11-25 납기일 기본값 = 발주일(따로 고르기 전에는 발주일을 따라감) · 글꼴 굵게 · 기본 정보(등록번호·대표자명·주소·업태/종목·연락처·참고사항)는 DB에서 자동 채움 / v1.0 - 2026-11-25 신규: 거래명세서 작성(A4) · PDF 다운로드 · 인쇄 · DB 저장]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 거래명세서 (invoice.js)
 //  - A4 거래명세서를 화면에서 바로 작성하고 PDF로 내려받거나 인쇄
@@ -88,6 +88,30 @@
     }));
     return Object.keys(last).sort((a, b) => last[b].localeCompare(last[a]));
   }
+
+  // ---------- 직출고 자동 반영: DB에 저장된 거래명세서 → 제품 출고의 직출고(생산 재고에서 빠짐) ----------
+  //  - 날짜는 납기일(없으면 발주일). 제품단가 품목과 이름이 같은 줄만, 단위가 PK(또는 빈칸)이고 수량이 0보다 큰 줄만
+  //  - 목록에 없는 품목(샘플 등)은 건너뜀. 저장하지 않은 작성 중 내용은 반영하지 않음
+  function directProductMap() {
+    const m = new Map();
+    try { const b = window.barogaProductPriceBridge; if (b && typeof b.getProductionProducts === 'function') (b.getProductionProducts() || []).forEach((p) => { const n = String((p && p.productName) || '').trim(), c = String((p && p.productCode) || '').trim(); if (n && c && !m.has(n)) m.set(n, c); }); } catch (e) {}
+    if (!m.size) products().forEach((p) => { if (p.name && p.code && !m.has(p.name)) m.set(p.name, p.code); });
+    return m;
+  }
+  window.barogaInvoiceDirects = function () {
+    const map = directProductMap(), out = [];
+    db.docs.forEach((d) => {
+      const date = String(d.dueDate || d.orderDate || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+      const sum = new Map();
+      (d.items || []).forEach((it) => {
+        const name = String(it.name || '').trim(), code = map.get(name), unit = String(it.unit || '').trim().toUpperCase(), pk = numOf(it.qty);
+        if (!code || !(pk > 0) || (unit && unit !== 'PK')) return;
+        const e = sum.get(code) || { code, name, pk: 0 }; e.pk += pk; sum.set(code, e);
+      });
+      if (sum.size) out.push({ id: 'inv:' + d.id, auto: true, date, to: String(d.to || '').trim(), memo: '거래명세서 ' + docNo(d), items: [...sum.values()] });
+    });
+    return { loaded, records: out };
+  };
 
   // ---------- DB ----------
   async function pull(showMsg) {
@@ -223,6 +247,7 @@
             <div>· 명세서의 글자를 눌러 바로 고칩니다.</div>
             <div>· <b>품명</b> 칸을 누르면 바로가 제품 목록이 나옵니다. 고르면 단위 PK, <b>엠즈 판매가</b>, 규격(BOX 입수량)이 들어갑니다. 목록에 없는 상품은 그냥 적으면 됩니다.</div>
             <div>· 공급가액·합계·부가세(10%)·총합계는 자동 계산됩니다.</div>
+            <div>· <b>DB에 저장한 명세서</b>는 제품 출고의 <b>직출고</b>로 자동 반영됩니다(납기일 기준 · 제품 목록에 있는 품목만). 목록에 없는 품목은 반영하지 않습니다.</div>
             <button type="button" onclick="Invoice.reloadPrices()" class="${BTN} justify-center"><i data-lucide="refresh-ccw" class="w-3.5 h-3.5"></i><span>엠즈 판매가 다시 불러오기</span></button>
             <button type="button" onclick="Invoice.saveDefaults()" class="${BTN} justify-center" title="참조·지불조건·등록번호·상호·대표자명·주소·업태/종목·연락처·안내문·참고사항을 새 명세서의 기본값으로 둡니다"><i data-lucide="bookmark" class="w-3.5 h-3.5"></i><span>지금 내용을 기본 정보로</span></button>
             <div class="text-stone-400">제품 목록 ${prods.length}개${prods.length ? '' : ' — 제품단가 메뉴를 한 번 열어 주세요'}</div>
@@ -329,7 +354,9 @@
   }
 
   let mounted = false;
-  function mount() { render(); if (!mounted) { mounted = true; window.addEventListener('resize', fit); pull(false); } }
+  function mount() { render(); if (!mounted) { mounted = true; window.addEventListener('resize', fit); if (!loaded) pull(false); } }
+  // 거래명세서 메뉴를 열지 않아도 직출고(생산 재고)에 반영되도록, 처음 접속할 때 한 번 조용히 불러옴
+  setTimeout(() => { if (!loaded && !loading && getUrl()) pull(false); }, 1500);
   window.mountInvoiceApp = mount;
   window.barogaUnsavedCheckers = window.barogaUnsavedCheckers || {};
   window.barogaUnsavedCheckers.invoice = () => !!getUrl() && loaded && (saving || isDirty());
