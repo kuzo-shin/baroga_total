@@ -1,4 +1,4 @@
-// [VERSION: invoice.js v1.8 - 2026-12-03 안내 문구 '[DB 저장]을 눌러야 저장됩니다'로 통일 / invoice.js v1.7 - 2026-12-03 저장된 거래명세서를 제품 출고의 직출고로 자동 반영(납기일 기준 · 제품단가 품목만 · 단위 PK) / invoice.js v1.6 - 2026-12-03 품명을 고르면 규격에 BOX 입수량(예: 40ea*6pk/box) 자동 입력 — 제품 출고의 엠즈 상품명에서 읽음 / invoice.js v1.5 - 2026-11-27 새 주소에서는 DB 버튼이 Cloudflare 저장 상태 안내 / invoice.js v1.4 - 2026-11-27 DB 연결을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.3 - 2026-11-26 UI 통일: 상단 버튼 크기 · [DB 저장] 초록 / v1.2 - 2026-11-25 품목 칸 뒤에 로고 워터마크 / v1.1 - 2026-11-25 납기일 기본값 = 발주일(따로 고르기 전에는 발주일을 따라감) · 글꼴 굵게 · 기본 정보(등록번호·대표자명·주소·업태/종목·연락처·참고사항)는 DB에서 자동 채움 / v1.0 - 2026-11-25 신규: 거래명세서 작성(A4) · PDF 다운로드 · 인쇄 · DB 저장]
+// [VERSION: invoice.js v1.9 - 2026-12-04 발주번호 앞자리도 수정 가능(자동 값은 그대로: 만든 날 YYMMDD-순번) / invoice.js v1.8 - 2026-12-03 안내 문구 '[DB 저장]을 눌러야 저장됩니다'로 통일 / invoice.js v1.7 - 2026-12-03 저장된 거래명세서를 제품 출고의 직출고로 자동 반영(납기일 기준 · 제품단가 품목만 · 단위 PK) / invoice.js v1.6 - 2026-12-03 품명을 고르면 규격에 BOX 입수량(예: 40ea*6pk/box) 자동 입력 — 제품 출고의 엠즈 상품명에서 읽음 / invoice.js v1.5 - 2026-11-27 새 주소에서는 DB 버튼이 Cloudflare 저장 상태 안내 / invoice.js v1.4 - 2026-11-27 DB 연결을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.3 - 2026-11-26 UI 통일: 상단 버튼 크기 · [DB 저장] 초록 / v1.2 - 2026-11-25 품목 칸 뒤에 로고 워터마크 / v1.1 - 2026-11-25 납기일 기본값 = 발주일(따로 고르기 전에는 발주일을 따라감) · 글꼴 굵게 · 기본 정보(등록번호·대표자명·주소·업태/종목·연락처·참고사항)는 DB에서 자동 채움 / v1.0 - 2026-11-25 신규: 거래명세서 작성(A4) · PDF 다운로드 · 인쇄 · DB 저장]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 거래명세서 (invoice.js)
 //  - A4 거래명세서를 화면에서 바로 작성하고 PDF로 내려받거나 인쇄
@@ -139,8 +139,9 @@
     if (curDirty() || !db.docs.some((d) => d.id === cur.id)) {
       if (!hasBody && !dbDirty) { toast('수신 또는 품명을 입력한 뒤 저장해 주세요.', 'error'); return; }
       if (hasBody) {
+        if (!String(cur.noPrefix || '').trim()) { toast('발주번호 앞자리를 입력해 주세요.', 'error'); return; }
         if (!/^\d{1,3}$/.test(String(cur.noSeq))) { toast('발주번호 뒤 숫자를 확인해 주세요.', 'error'); return; }
-        if (db.docs.some((d) => d.id !== cur.id && docNo(d) === docNo(cur))) { toast(`발주번호 ${docNo(cur)}가 이미 있습니다. 뒤 숫자를 바꿔 주세요.`, 'error'); return; }
+        if (db.docs.some((d) => d.id !== cur.id && docNo(d) === docNo(cur))) { toast(`발주번호 ${docNo(cur)}가 이미 있습니다. 번호를 바꿔 주세요.`, 'error'); return; }
         const copy = JSON.parse(JSON.stringify(cur)); copy.updatedAt = new Date().toISOString();
         const i = db.docs.findIndex((d) => d.id === cur.id); if (i >= 0) db.docs[i] = copy; else db.docs.push(copy);
         dbDirty = true;
@@ -188,7 +189,7 @@
       </div>
       <table style="width:100%;border-collapse:collapse;table-layout:fixed;margin-top:1.5mm">
         <colgroup><col style="width:16.5%"><col style="width:35%"><col style="width:16%"><col style="width:32.5%"></colgroup>
-        <tr style="height:6.4mm"><td style="${lab}">발주번호</td><td style="${val}">${edit ? `<span style="display:flex;align-items:center;gap:1px"><span>${esc(d.noPrefix)}-</span><input type="text" value="${esc(d.noSeq)}" inputmode="numeric" oninput="Invoice.setField('noSeq', this.value)" class="inv-in" style="width:3.2em"></span>` : esc(docNo(d))}</td><td style="${lab}">등록번호</td><td style="${val}">${inp('regNo', d.regNo)}</td></tr>
+        <tr style="height:6.4mm"><td style="${lab}">발주번호</td><td style="${val}">${edit ? `<span style="display:flex;align-items:center;gap:1px"><input type="text" value="${esc(d.noPrefix)}" maxlength="12" title="발주번호 앞자리 (자동: 만든 날 YYMMDD)" oninput="Invoice.setField('noPrefix', this.value)" class="inv-in" style="width:5.2em"><span>-</span><input type="text" value="${esc(d.noSeq)}" inputmode="numeric" oninput="Invoice.setField('noSeq', this.value)" class="inv-in" style="width:3.2em"></span>` : esc(docNo(d))}</td><td style="${lab}">등록번호</td><td style="${val}">${inp('regNo', d.regNo)}</td></tr>
         <tr style="height:6.4mm"><td style="${lab}">수&emsp;&emsp;신</td><td style="${val}">${inp('to', d.to)}</td><td style="${lab}">상&emsp;&emsp;호</td><td style="${val}">${inp('company', d.company)}</td></tr>
         <tr style="height:6.4mm"><td style="${lab}">참&emsp;&emsp;조</td><td style="${val}">${inp('ref', d.ref)}</td><td style="${lab}">대표자명</td><td style="${val}">${inp('ceo', d.ceo)}</td></tr>
         <tr style="height:6.4mm"><td style="${lab}">발&ensp;주&ensp;일</td><td style="${val}">${inp('orderDate', d.orderDate, { type: 'date' })}</td><td style="${lab}">주&emsp;&emsp;소</td><td style="${val}">${inp('addr', d.addr)}</td></tr>
@@ -274,7 +275,7 @@
   function setField(f, v) {
     if (!cur) return;
     if (f === 'orderDate' && (!cur.dueDate || cur.dueDate === cur.orderDate)) { cur.dueDate = v; const el = document.querySelector('#invoiceRoot input[data-inv-f="dueDate"]'); if (el) el.value = v; } // 납기일을 따로 고르지 않았으면 발주일을 따라감
-    cur[f] = f === 'noSeq' ? String(v).replace(/[^0-9]/g, '').slice(0, 3) : v; touch();
+    cur[f] = f === 'noSeq' ? String(v).replace(/[^0-9]/g, '').slice(0, 3) : f === 'noPrefix' ? String(v).replace(/\s/g, '').slice(0, 12) : v; touch();
   }
   function setItem(i, f, v) { if (!cur || !cur.items[i]) return; cur.items[i][f] = f === 'qty' || f === 'price' ? (String(v).trim() === '' ? '' : numOf(v)) : v; refreshCalc(); }
   function fmtNum(el) { const v = String(el.value).trim(); el.value = v === '' ? '' : won(numOf(v)); }
