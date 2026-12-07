@@ -1,7 +1,7 @@
-// [VERSION: cloud/src/cards.js v1.1 - 2026-12-07 시트에서 가져올 때는 사용처·금액이 빈 줄도 빈 채로 받음(금액 빈칸 = 0). 화면에서 적을 때는 그대로 필수 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 (운영팀 ERP cards v1.1 과 같은 내용 — 달력 한 화면, 카드 전표 올리기, 시트에서 가져오기, 내려받기 기록)]
+// [VERSION: cloud/src/cards.js v1.2 - 2026-12-07 수량 칸(qty, 선택 — 원재료 발주처럼 수량이 있는 구매용) / v1.1 - 2026-12-07 시트에서 가져올 때는 사용처·금액이 빈 줄도 빈 채로 받음(금액 빈칸 = 0). 화면에서 적을 때는 그대로 필수 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 (운영팀 ERP cards v1.1 과 같은 내용 — 달력 한 화면, 카드 전표 올리기, 시트에서 가져오기, 내려받기 기록)]
 // ============================================================================
 // 법인 카드 사용내역 — 운영팀 ERP(gontran_operations src/cards.js v1.1)를 바로가 ERP 서버 틀에 맞춰 옮김 (사용자 요청 2026-12-07)
-//  - 한 건(card_use) = 사용일자 · 카드 · 사용자 · 요청자 · 금액 · 사용처 · 사용내역 · 승인번호 · 카드 전표(이미지·PDF 여러 개)
+//  - 한 건(card_use) = 사용일자 · 카드 · 사용자 · 요청자 · 금액 · 사용처 · 사용내역 · 수량(선택) · 승인번호 · 카드 전표(이미지·PDF 여러 개)
 //  - 권한(메뉴 corp_card): 수정 = 입력·고치기, 조회 = 보기·내려받기만(세무사용), 숨김 = 읽기도 막음
 //    · 지우기는 쓴 사람과 관리자만. 카드 목록·시트 가져오기는 관리자만. 내려받기 기록은 관리자와 조회 계정
 //    · 조회 계정에는 누가 적었는지(직원 이메일)를 보내지 않음
@@ -26,7 +26,7 @@ export const CARD_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS cards (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, last4 TEXT, active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0)',
   `CREATE TABLE IF NOT EXISTS card_use (
     id INTEGER PRIMARY KEY AUTOINCREMENT, use_date TEXT NOT NULL, card_id INTEGER, user_name TEXT, requester TEXT, amount INTEGER NOT NULL, merchant TEXT NOT NULL,
-    detail TEXT, approval TEXT, memo TEXT, category TEXT, rev INTEGER NOT NULL DEFAULT 1, src TEXT,
+    detail TEXT, approval TEXT, memo TEXT, category TEXT, rev INTEGER NOT NULL DEFAULT 1, src TEXT, qty REAL,
     created_by TEXT, created_at TEXT, updated_by TEXT, updated_at TEXT)`,
   'CREATE INDEX IF NOT EXISTS card_use_date ON card_use (use_date)',
   'CREATE UNIQUE INDEX IF NOT EXISTS card_use_src ON card_use (src)',
@@ -35,6 +35,8 @@ export const CARD_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS card_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, before TEXT, after TEXT)',
   'CREATE INDEX IF NOT EXISTS card_audit_target ON card_audit (target, id)',
 ];
+// 먼저 만들어진 표에 나중에 더한 칸 (index.js 의 ensureSchema 가 없으면 더함)
+export const CARD_COLUMNS = [['card_use', 'qty', 'REAL']];
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const LIMIT = { name: 30, merchant: 80, detail: 2000, approval: 40, memo: 500, files: 5, fileBytes: 10 * 1024 * 1024 };
@@ -44,7 +46,7 @@ const str = (v, max) => (v == null ? '' : String(v).trim().slice(0, max));
 const isDate = (s) => { if (!DATE_RE.test(String(s))) return false; const d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s; };
 const dayDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 const nowKst = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 19).replace('T', ' '); // 한국 시각 'YYYY-MM-DD HH:MM:SS'
-const useOut = (r, files) => ({ id: r.id, date: r.use_date, card_id: r.card_id, user: r.user_name || '', requester: r.requester || '', amount: r.amount, merchant: r.merchant || '', detail: r.detail || '', approval: r.approval || '', memo: r.memo || '', category: r.category || '', src: r.src ? 1 : 0, rev: r.rev, created_by: r.created_by, created_at: r.created_at, updated_by: r.updated_by, updated_at: r.updated_at, files: files || [] });
+const useOut = (r, files) => ({ id: r.id, date: r.use_date, card_id: r.card_id, user: r.user_name || '', requester: r.requester || '', amount: r.amount, merchant: r.merchant || '', detail: r.detail || '', qty: r.qty == null ? null : r.qty, approval: r.approval || '', memo: r.memo || '', category: r.category || '', src: r.src ? 1 : 0, rev: r.rev, created_by: r.created_by, created_at: r.created_at, updated_by: r.updated_by, updated_at: r.updated_at, files: files || [] });
 const fileOut = (f) => ({ id: f.id, name: f.name, type: f.type, size: f.size });
 const auditStmt = (DB, at, actor, action, target, before, after) => DB.prepare('INSERT INTO card_audit (at, actor, action, target, before, after) VALUES (?, ?, ?, ?, ?, ?)').bind(at, actor, action, target, before == null ? null : JSON.stringify(before), after == null ? null : JSON.stringify(after));
 
@@ -61,7 +63,10 @@ function cleanUse(b, loose) { // loose: 시트에서 가져올 때 — 사용처
   const merchant = str(b.merchant, LIMIT.merchant); if (!merchant && !loose) throw fail(400, '사용처를 적어 주세요');
   const card = b.card_id == null || b.card_id === '' ? null : Number(b.card_id);
   if (card != null && !Number.isInteger(card)) throw fail(400, '카드를 다시 골라 주세요');
-  return { date, card_id: card, user: str(b.user, LIMIT.name), requester: str(b.requester, LIMIT.name), amount, merchant, detail: str(b.detail, LIMIT.detail), approval: str(b.approval, LIMIT.approval), memo: str(b.memo, LIMIT.memo), category: str(b.category, 30) };
+  // 수량: 비우면 없음. 0 이상 숫자(소수 셋째 자리까지)
+  const qraw = String(b.qty ?? '').replace(/[,\s]/g, ''), qty = qraw === '' ? null : Number(qraw);
+  if (qty != null && (!Number.isFinite(qty) || qty < 0 || qty > 1e9 || Math.round(qty * 1000) !== qty * 1000)) throw fail(400, '수량을 숫자로 넣어 주세요 (소수 셋째 자리까지)');
+  return { date, qty, card_id: card, user: str(b.user, LIMIT.name), requester: str(b.requester, LIMIT.name), amount, merchant, detail: str(b.detail, LIMIT.detail), approval: str(b.approval, LIMIT.approval), memo: str(b.memo, LIMIT.memo), category: str(b.category, 30) };
 }
 
 // 이 메뉴의 주소면 처리해 Response 용 객체(또는 Response)를 돌려주고, 아니면 null
@@ -136,14 +141,14 @@ export async function handleCards({ path, method, url, request, env, email }) {
       if (Number(b.rev) !== before.rev) throw fail(409, '다른 사람이 먼저 고쳤습니다. 닫고 새로 불러온 뒤 다시 적어 주세요', { conflict: true });
       id = before.id;
       const out = await DB.batch([
-        DB.prepare('UPDATE card_use SET use_date = ?, card_id = ?, user_name = ?, requester = ?, amount = ?, merchant = ?, detail = ?, approval = ?, memo = ?, rev = rev + 1, updated_by = ?, updated_at = ? WHERE id = ? AND rev = ?')
-          .bind(v.date, v.card_id, v.user, v.requester, v.amount, v.merchant, v.detail, v.approval, b.memo === undefined ? before.memo : v.memo, email, at, id, before.rev),
+        DB.prepare('UPDATE card_use SET use_date = ?, card_id = ?, user_name = ?, requester = ?, amount = ?, merchant = ?, detail = ?, qty = ?, approval = ?, memo = ?, rev = rev + 1, updated_by = ?, updated_at = ? WHERE id = ? AND rev = ?')
+          .bind(v.date, v.card_id, v.user, v.requester, v.amount, v.merchant, v.detail, b.qty === undefined ? before.qty : v.qty, v.approval, b.memo === undefined ? before.memo : v.memo, email, at, id, before.rev),
         auditStmt(DB, at, email, 'carduse.update', `carduse|${id}`, before, v),
       ]);
       if (out[0] && out[0].meta && out[0].meta.changes === 0) throw fail(409, '다른 사람이 먼저 고쳤습니다. 닫고 새로 불러온 뒤 다시 적어 주세요', { conflict: true });
     } else {
-      const row = await DB.prepare('INSERT INTO card_use (use_date, card_id, user_name, requester, amount, merchant, detail, approval, memo, category, rev, created_by, created_at, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?) RETURNING id')
-        .bind(v.date, v.card_id, v.user, v.requester, v.amount, v.merchant, v.detail, v.approval, v.memo, v.category, email, at, email, at).first();
+      const row = await DB.prepare('INSERT INTO card_use (use_date, card_id, user_name, requester, amount, merchant, detail, qty, approval, memo, category, rev, created_by, created_at, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?) RETURNING id')
+        .bind(v.date, v.card_id, v.user, v.requester, v.amount, v.merchant, v.detail, v.qty, v.approval, v.memo, v.category, email, at, email, at).first();
       id = row.id;
       await auditStmt(DB, at, email, 'carduse.create', `carduse|${id}`, null, v).run();
     }
@@ -247,9 +252,9 @@ export async function handleCards({ path, method, url, request, env, email }) {
     }
     const n0 = await DB.prepare('SELECT COUNT(*) AS n FROM card_use').first();
     // 한 문장으로 넣음(요청 한 번의 쿼리 수 제한 때문에 줄마다 따로 넣지 않음)
-    const payload = clean.map((r) => ({ d: r.date, c: r.last4 ? byLast[r.last4] : null, u: r.user, q: r.requester, a: r.amount, m: r.merchant, t: r.detail, p: r.approval, o: r.memo, g: r.category, s: r.src }));
-    await DB.prepare(`INSERT OR IGNORE INTO card_use (use_date, card_id, user_name, requester, amount, merchant, detail, approval, memo, category, rev, src, created_by, created_at, updated_by, updated_at)
-      SELECT json_extract(value, '$.d'), json_extract(value, '$.c'), json_extract(value, '$.u'), json_extract(value, '$.q'), json_extract(value, '$.a'), json_extract(value, '$.m'), json_extract(value, '$.t'), json_extract(value, '$.p'), json_extract(value, '$.o'), json_extract(value, '$.g'), 1, json_extract(value, '$.s'), ?2, ?3, ?2, ?3 FROM json_each(?1)`)
+    const payload = clean.map((r) => ({ d: r.date, c: r.last4 ? byLast[r.last4] : null, u: r.user, q: r.requester, a: r.amount, m: r.merchant, t: r.detail, n: r.qty, p: r.approval, o: r.memo, g: r.category, s: r.src }));
+    await DB.prepare(`INSERT OR IGNORE INTO card_use (use_date, card_id, user_name, requester, amount, merchant, detail, qty, approval, memo, category, rev, src, created_by, created_at, updated_by, updated_at)
+      SELECT json_extract(value, '$.d'), json_extract(value, '$.c'), json_extract(value, '$.u'), json_extract(value, '$.q'), json_extract(value, '$.a'), json_extract(value, '$.m'), json_extract(value, '$.t'), json_extract(value, '$.n'), json_extract(value, '$.p'), json_extract(value, '$.o'), json_extract(value, '$.g'), 1, json_extract(value, '$.s'), ?2, ?3, ?2, ?3 FROM json_each(?1)`)
       .bind(JSON.stringify(payload), 'import:' + email, at).run();
     const n1 = await DB.prepare('SELECT COUNT(*) AS n FROM card_use').first();
     const out = { rows: clean.length, added: n1.n - n0.n, skipped: clean.length - (n1.n - n0.n), cards: added };
