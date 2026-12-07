@@ -1,4 +1,4 @@
-// [VERSION: cloud/src/cards.js v1.2 - 2026-12-07 수량 칸(qty, 선택 — 원재료 발주처럼 수량이 있는 구매용) / v1.1 - 2026-12-07 시트에서 가져올 때는 사용처·금액이 빈 줄도 빈 채로 받음(금액 빈칸 = 0). 화면에서 적을 때는 그대로 필수 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 (운영팀 ERP cards v1.1 과 같은 내용 — 달력 한 화면, 카드 전표 올리기, 시트에서 가져오기, 내려받기 기록)]
+// [VERSION: cloud/src/cards.js v1.3 - 2026-12-08 분류(사용 목적 7가지) — 저장·고치기, 관리자 한꺼번에 분류(/api/carduse/categorize) / v1.2 - 2026-12-07 수량 칸(qty, 선택 — 원재료 발주처럼 수량이 있는 구매용) / v1.1 - 2026-12-07 시트에서 가져올 때는 사용처·금액이 빈 줄도 빈 채로 받음(금액 빈칸 = 0). 화면에서 적을 때는 그대로 필수 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 (운영팀 ERP cards v1.1 과 같은 내용 — 달력 한 화면, 카드 전표 올리기, 시트에서 가져오기, 내려받기 기록)]
 // ============================================================================
 // 법인 카드 사용내역 — 운영팀 ERP(gontran_operations src/cards.js v1.1)를 바로가 ERP 서버 틀에 맞춰 옮김 (사용자 요청 2026-12-07)
 //  - 한 건(card_use) = 사용일자 · 카드 · 사용자 · 요청자 · 금액 · 사용처 · 사용내역 · 수량(선택) · 승인번호 · 카드 전표(이미지·PDF 여러 개)
@@ -18,6 +18,7 @@
 //   GET    /api/carduse/files/:fileId        전표 내려받기 · DELETE 전표 한 개 삭제
 //   POST   /api/carduse/export               내려받은 기록 남기기 (관리자·조회 계정)
 //   POST   /api/carduse/import               시트에서 가져오기 (관리자)
+//   POST   /api/carduse/categorize           여러 건의 분류를 한꺼번에 바꿈 (관리자)
 //   PUT    /api/cards                        카드 목록 저장 (관리자)
 // ============================================================================
 import { StoreError, permsFor } from './store.js';
@@ -38,6 +39,8 @@ export const CARD_SCHEMA = [
 // 먼저 만들어진 표에 나중에 더한 칸 (index.js 의 ensureSchema 가 없으면 더함)
 export const CARD_COLUMNS = [['card_use', 'qty', 'REAL']];
 
+// 분류(사용 목적): 사용자 결정 2026-12-08. 빈 값 = 분류 없음. 목록에 없는 글자(예전 시트의 '온라인 구매' 등)는 받지 않음
+export const CATEGORIES = ['원재료·식자재', '소모품', '수선·설비', '식대·회식', '출장·교통', '사무·구독', '기타'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const LIMIT = { name: 30, merchant: 80, detail: 2000, approval: 40, memo: 500, files: 5, fileBytes: 10 * 1024 * 1024 };
 const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
@@ -66,7 +69,9 @@ function cleanUse(b, loose) { // loose: 시트에서 가져올 때 — 사용처
   // 수량: 비우면 없음. 0 이상 숫자(소수 셋째 자리까지)
   const qraw = String(b.qty ?? '').replace(/[,\s]/g, ''), qty = qraw === '' ? null : Number(qraw);
   if (qty != null && (!Number.isFinite(qty) || qty < 0 || qty > 1e9 || Math.round(qty * 1000) !== qty * 1000)) throw fail(400, '수량을 숫자로 넣어 주세요 (소수 셋째 자리까지)');
-  return { date, qty, card_id: card, user: str(b.user, LIMIT.name), requester: str(b.requester, LIMIT.name), amount, merchant, detail: str(b.detail, LIMIT.detail), approval: str(b.approval, LIMIT.approval), memo: str(b.memo, LIMIT.memo), category: str(b.category, 30) };
+  const category = str(b.category, 30);
+  if (category && !loose && !CATEGORIES.includes(category)) throw fail(400, '분류를 다시 골라 주세요');
+  return { date, qty, card_id: card, user: str(b.user, LIMIT.name), requester: str(b.requester, LIMIT.name), amount, merchant, detail: str(b.detail, LIMIT.detail), approval: str(b.approval, LIMIT.approval), memo: str(b.memo, LIMIT.memo), category: loose && !CATEGORIES.includes(category) ? '' : category };
 }
 
 // 이 메뉴의 주소면 처리해 Response 용 객체(또는 Response)를 돌려주고, 아니면 null
@@ -95,7 +100,7 @@ export async function handleCards({ path, method, url, request, env, email }) {
     ]);
     const by = {}; f.results.forEach((x) => { (by[x.use_id] || (by[x.use_id] = [])).push(fileOut(x)); });
     const hide = viewOnly ? (o) => Object.assign(o, { created_by: o.created_by && String(o.created_by).startsWith('import:') ? 'import:' : '', updated_by: '' }) : (o) => o;
-    return { ok: true, files: !!env.PHOTOS, admin: isAdmin, level, email, cards: c.results, names: viewOnly ? [] : n.results.map((x) => x.name), uses: u.results.map((r) => hide(useOut(r, by[r.id]))) };
+    return { ok: true, files: !!env.PHOTOS, admin: isAdmin, level, email, categories: CATEGORIES, cards: c.results, names: viewOnly ? [] : n.results.map((x) => x.name), uses: u.results.map((r) => hide(useOut(r, by[r.id]))) };
   }
 
   // ---------- 카드 목록 (관리자) ----------
@@ -141,8 +146,8 @@ export async function handleCards({ path, method, url, request, env, email }) {
       if (Number(b.rev) !== before.rev) throw fail(409, '다른 사람이 먼저 고쳤습니다. 닫고 새로 불러온 뒤 다시 적어 주세요', { conflict: true });
       id = before.id;
       const out = await DB.batch([
-        DB.prepare('UPDATE card_use SET use_date = ?, card_id = ?, user_name = ?, requester = ?, amount = ?, merchant = ?, detail = ?, qty = ?, approval = ?, memo = ?, rev = rev + 1, updated_by = ?, updated_at = ? WHERE id = ? AND rev = ?')
-          .bind(v.date, v.card_id, v.user, v.requester, v.amount, v.merchant, v.detail, b.qty === undefined ? before.qty : v.qty, v.approval, b.memo === undefined ? before.memo : v.memo, email, at, id, before.rev),
+        DB.prepare('UPDATE card_use SET use_date = ?, card_id = ?, user_name = ?, requester = ?, amount = ?, merchant = ?, detail = ?, qty = ?, approval = ?, memo = ?, category = ?, rev = rev + 1, updated_by = ?, updated_at = ? WHERE id = ? AND rev = ?')
+          .bind(v.date, v.card_id, v.user, v.requester, v.amount, v.merchant, v.detail, b.qty === undefined ? before.qty : v.qty, v.approval, b.memo === undefined ? before.memo : v.memo, b.category === undefined ? before.category : v.category, email, at, id, before.rev),
         auditStmt(DB, at, email, 'carduse.update', `carduse|${id}`, before, v),
       ]);
       if (out[0] && out[0].meta && out[0].meta.changes === 0) throw fail(409, '다른 사람이 먼저 고쳤습니다. 닫고 새로 불러온 뒤 다시 적어 주세요', { conflict: true });
@@ -228,6 +233,27 @@ export async function handleCards({ path, method, url, request, env, email }) {
     const ym = str(b.ym, 7); if (!/^\d{4}-\d{2}$/.test(ym)) throw fail(400, '달(ym)이 올바르지 않습니다');
     await auditStmt(DB, nowKst(), email, 'carduse.export', `carduse|export|${ym}`, null, { ym, kind: b.kind === 'zip' ? 'zip' : 'xlsx', rows: Number(b.rows) || 0, files: Number(b.files) || 0 }).run();
     return { ok: true };
+  }
+
+  // ---------- 여러 건의 분류를 한꺼번에 바꿈 (관리자). 처음 분류를 채울 때 씀. 저장 번호(rev)는 올리지 않고 변경 기록에 요약만 남김 ----------
+  if (path === '/api/carduse/categorize' && method === 'POST') {
+    needAdmin();
+    const b = await readBody(request, 400_000);
+    const items = Array.isArray(b.items) ? b.items : [];
+    if (!items.length || items.length > 3000) throw fail(400, '한 번에 1~3000건까지 바꿉니다');
+    const clean = items.map((x, i) => {
+      const id = Number(x.id), c = str(x.category, 30);
+      if (!Number.isInteger(id) || id <= 0) throw fail(400, `${i + 1}번째: 내역 번호가 올바르지 않습니다`);
+      if (c && !CATEGORIES.includes(c)) throw fail(400, `${i + 1}번째: 없는 분류입니다 (${c})`);
+      return { i: id, c };
+    });
+    const at = nowKst(), js = JSON.stringify(clean), count = {};
+    clean.forEach((x) => { count[x.c || '분류 없음'] = (count[x.c || '분류 없음'] || 0) + 1; });
+    const out = await DB.batch([
+      DB.prepare("UPDATE card_use SET category = (SELECT json_extract(value, '$.c') FROM json_each(?1) WHERE json_extract(value, '$.i') = card_use.id) WHERE id IN (SELECT json_extract(value, '$.i') FROM json_each(?1))").bind(js),
+      auditStmt(DB, at, email, 'carduse.categorize', 'carduse|categorize', null, { items: clean.length, count }),
+    ]);
+    return { ok: true, changed: (out[0] && out[0].meta && out[0].meta.changes) || 0, count };
   }
 
   // ---------- 시트에서 가져오기 (관리자). src 가 같은 줄은 다시 넣지 않음 ----------
