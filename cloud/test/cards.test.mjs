@@ -41,6 +41,12 @@ r = await call('PUT', '/api/carduse', { ...base, card_id: 999 }); assert.strictE
 r = await call('PUT', '/api/carduse', base); assert.ok(r.j.ok, JSON.stringify(r.j)); const U = r.j.use;
 assert.deepStrictEqual([U.amount, U.user, U.requester, U.rev, U.created_by], [13200, '가과장', '생산팀', 1, 'kim@example.com']);
 assert.ok(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(U.created_at), '한국 시각 글자');
+// 분류: 목록에 있는 것만, 비우면 분류 없음, 고칠 때 보내지 않으면 그대로
+r = await call('PUT', '/api/carduse', { ...base, category: '온라인 구매' }); assert.strictEqual(r.status, 400);
+r = await call('PUT', '/api/carduse', { ...base, date: '2026-11-04', category: '소모품', merchant: '분류상회' }); assert.ok(r.j.ok, JSON.stringify(r.j)); assert.strictEqual(r.j.use.category, '소모품'); const C1 = r.j.use;
+r = await call('PUT', '/api/carduse', { ...base, date: '2026-11-04', merchant: '분류상회', id: C1.id, rev: 1 }); assert.strictEqual(r.j.use.category, '소모품');
+r = await call('PUT', '/api/carduse', { ...base, date: '2026-11-04', merchant: '분류상회', id: C1.id, rev: 2, category: '' }); assert.strictEqual(r.j.use.category, '');
+r = await call('DELETE', `/api/carduse/${C1.id}`); assert.ok(r.j.ok);
 // 수량(선택): 숫자만, 소수 셋째 자리까지, 비우면 없음. 고칠 때 보내지 않으면 그대로
 assert.strictEqual(U.qty, null);
 r = await call('PUT', '/api/carduse', { ...base, qty: '두 개' }); assert.strictEqual(r.status, 400);
@@ -85,12 +91,19 @@ r = await call('POST', '/api/carduse/import', { rows: [{ src: 't|1', date: '2026
 r = await call('POST', '/api/carduse/import', { rows: [{ src: 'blank|1', date: '2026-09-01', amount: '', merchant: '' }, { src: 'blank|2', date: '2026-09-02', amount: 700, merchant: '' }] }); assert.ok(r.j.ok, JSON.stringify(r.j)); assert.strictEqual(r.j.result.added, 2);
 r = await call('GET', '/api/carduse?from=2026-09-01&to=2026-09-30'); assert.deepStrictEqual(r.j.uses.map((u) => [u.amount, u.merchant]), [[0, ''], [700, '']]);
 r = await call('PUT', '/api/carduse', { id: r.j.uses[0].id, rev: 1, date: '2026-09-01', amount: 0, merchant: '' }); assert.strictEqual(r.status, 400, '화면에서 고칠 때는 금액·사용처 필수');
-const rows = Array.from({ length: 300 }, (_, i) => ({ src: `26.10|${i + 1}`, date: `2026-10-${String((i % 28) + 1).padStart(2, '0')}`, card_last4: i % 2 ? '2222' : '3333', card_name: '다 카드', user: i % 3 ? '가과장' : '', amount: 1000 + i, qty: i === 0 ? 12 : undefined, merchant: `상호${i}`, detail: '', approval: String(10000000 + i), memo: '확인 메모', category: '택시' }));
+const rows = Array.from({ length: 300 }, (_, i) => ({ src: `26.10|${i + 1}`, date: `2026-10-${String((i % 28) + 1).padStart(2, '0')}`, card_last4: i % 2 ? '2222' : '3333', card_name: '다 카드', user: i % 3 ? '가과장' : '', amount: 1000 + i, qty: i === 0 ? 12 : undefined, merchant: `상호${i}`, detail: '', approval: String(10000000 + i), memo: '확인 메모', category: i === 5 ? '소모품' : '택시' }));
 r = await call('POST', '/api/carduse/import', { rows }); assert.ok(r.j.ok, JSON.stringify(r.j)); assert.deepStrictEqual(r.j.result, { rows: 300, added: 300, skipped: 0, cards: ['3333'] });
 r = await call('POST', '/api/carduse/import', { rows: rows.slice(0, 50).concat([{ src: '26.10|999', date: '2026-10-31', card_last4: '2222', amount: 7, merchant: '새 줄' }]) }); assert.deepStrictEqual(r.j.result, { rows: 51, added: 1, skipped: 50, cards: [] });
 r = await call('GET', '/api/carduse?from=2026-10-01&to=2026-10-31'); assert.strictEqual(r.j.uses.length, 301); assert.strictEqual(r.j.cards.length, 3);
 const u0 = r.j.uses.find((u) => u.merchant === '상호0'); assert.strictEqual(u0.qty, 12); assert.strictEqual(r.j.uses.find((u) => u.merchant === '상호1').qty, null);
-assert.deepStrictEqual([u0.amount, u0.memo, u0.category, u0.src, u0.card_id, u0.created_by], [1000, '확인 메모', '택시', 1, r.j.cards.find((c) => c.last4 === '3333').id, 'import:boss@example.com']);
+assert.deepStrictEqual([u0.amount, u0.memo, u0.category, u0.src, u0.card_id, u0.created_by], [1000, '확인 메모', '', 1, r.j.cards.find((c) => c.last4 === '3333').id, 'import:boss@example.com']);
+assert.strictEqual(r.j.uses.find((u) => u.merchant === '상호5').category, '소모품', '가져올 때 목록에 있는 분류만 남김'); assert.strictEqual(r.j.categories.length, 7);
+// 한꺼번에 분류(관리자): 목록에 없는 분류는 거부, 준 건만 바뀜, 빈 값 = 분류 없음
+{ const ids = r.j.uses.slice(10, 13).map((u) => u.id);
+  let c = await call('POST', '/api/carduse/categorize', { items: [{ id: ids[0], category: '택시' }] }); assert.strictEqual(c.status, 400);
+  c = await call('POST', '/api/carduse/categorize', { items: [{ id: ids[0], category: '출장·교통' }, { id: ids[1], category: '' }, { id: 999999, category: '기타' }] }); assert.ok(c.j.ok, JSON.stringify(c.j)); assert.strictEqual(c.j.changed, 2);
+  const g = await call('GET', '/api/carduse?from=2026-10-01&to=2026-10-31'); assert.strictEqual(g.j.uses.find((u) => u.id === ids[0]).category, '출장·교통'); assert.strictEqual(g.j.uses.find((u) => u.id === ids[1]).category, ''); assert.strictEqual(g.j.uses.find((u) => u.id === ids[0]).rev, 1);
+  as = 'kim@example.com'; c = await call('POST', '/api/carduse/categorize', { items: [{ id: ids[0], category: '기타' }] }); assert.strictEqual(c.status, 403); as = 'boss@example.com'; }
 // 가져온 줄을 고쳐도 메모는 그대로(화면이 메모를 보내지 않을 때)
 r = await call('PUT', '/api/carduse', { id: u0.id, rev: u0.rev, date: u0.date, card_id: u0.card_id, amount: u0.amount, merchant: u0.merchant, user: '나사원' }); assert.ok(r.j.ok); assert.strictEqual(r.j.use.memo, '확인 메모'); assert.strictEqual(r.j.use.user, '나사원');
 // 쓴 내역이 있는 카드를 목록에서 빼면 지우지 않고 '안 씀'으로
