@@ -1,4 +1,4 @@
-// [VERSION: corp_card.js v1.0 - 2026-12-07 신규: 법인 카드 사용내역 — 운영팀 ERP(cards.js v1.6)와 같은 내용. 달력 한 화면, 위에 그 달 총 사용액·건수·카드별 합계, 날짜를 누르면 새 내역, 막대를 누르면 내용, 카드 전표(이미지·PDF) 올리기, 엑셀·전표 내려받기, 카드 목록 관리]
+// [VERSION: corp_card.js v1.1 - 2026-12-07 시트에서 빈 채로 가져온 줄 표시: 사용처 없음·금액 없음을 '확인할 것'과 표에 표시 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 — 운영팀 ERP(cards.js v1.6)와 같은 내용. 달력 한 화면, 위에 그 달 총 사용액·건수·카드별 합계, 날짜를 누르면 새 내역, 막대를 누르면 내용, 카드 전표(이미지·PDF) 올리기, 엑셀·전표 내려받기, 카드 목록 관리]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 법인 카드 사용내역 (corp_card.js)  · 사용자 요청 2026-12-07 "운영팀 ERP와 동일한 내용으로"
 //  - 한 건 = 사용일자 · 카드 · 사용자 · 요청자 · 금액 · 사용처 · 사용내역 · 승인번호 · 카드 전표(이미지·PDF, 한 건에 5개)
@@ -54,6 +54,7 @@
   const isView = () => !!K.data && K.data.level === 'view'; // 조회 계정(세무사용): 보기·내려받기만
   const isAdmin = () => !!K.data && !!K.data.admin;
   const canExport = () => isAdmin() || isView();
+  const merOf = (u) => u.merchant || '(사용처 없음)'; // 시트에서 빈 채로 가져온 줄
   const monthUses = () => (K.data ? K.data.uses.filter((u) => u.date.slice(0, 7) === K.ym) : []);
 
   // ---------- 서버 ----------
@@ -101,7 +102,7 @@
     const cells = [0, 1, 2, 3, 4, 5, 6].map((i) => {
       const d = addDays(sun, i), list = K.data.uses.filter((u) => u.date === d), sum = list.reduce((s, u) => s + u.amount, 0), more = list.length - PER_DAY, out = +d.slice(5, 7) !== monthNo, isT = d === t;
       const col = i === 0 ? 'text-rose-600' : i === 6 ? 'text-blue-600' : 'text-stone-700';
-      const bars = list.slice(0, PER_DAY).map((u) => `<button type="button" onclick="CorpCard.open(${u.id})" title="${esc(`${u.merchant} · ${won(u.amount)}원${u.user ? ' · ' + u.user : ''}${u.detail ? ' · ' + u.detail : ''}`)}" class="w-full h-[22px] flex items-center gap-1.5 px-1.5 rounded-md bg-stone-100 hover:bg-amber-100 text-xs text-left cursor-pointer min-w-0"><span class="truncate font-bold text-stone-800">${esc(u.merchant)}</span><span class="ml-auto shrink-0 tabular-nums font-extrabold ${u.amount < 0 ? 'text-rose-700' : 'text-stone-900'}">${won(u.amount)}</span></button>`).join('');
+      const bars = list.slice(0, PER_DAY).map((u) => `<button type="button" onclick="CorpCard.open(${u.id})" title="${esc(`${merOf(u)} · ${won(u.amount)}원${u.user ? ' · ' + u.user : ''}${u.detail ? ' · ' + u.detail : ''}`)}" class="w-full h-[22px] flex items-center gap-1.5 px-1.5 rounded-md bg-stone-100 hover:bg-amber-100 text-xs text-left cursor-pointer min-w-0"><span class="truncate font-bold ${u.merchant ? 'text-stone-800' : 'text-rose-700'}">${esc(merOf(u))}</span><span class="ml-auto shrink-0 tabular-nums font-extrabold ${u.amount < 0 ? 'text-rose-700' : 'text-stone-900'}">${won(u.amount)}</span></button>`).join('');
       const head = `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-extrabold ${isT ? 'bg-stone-900 text-white' : col} ${out && !isT ? 'opacity-40' : ''}">${+d.slice(8, 10)}</span>${list.length ? `<span class="ml-auto text-xs font-extrabold tabular-nums text-emerald-700">${won(sum)}</span>` : ''}`;
       // 내역이 없는 날은 칸 전체를, 있는 날은 날짜 줄을 누르면 그날 내역 추가 (조회 계정은 누를 수 없음)
       const dh = ro ? `<div class="flex items-center min-h-[26px]">${head}</div>` : `<button type="button" onclick="CorpCard.newAt('${d}')" aria-label="${esc(mdw(d))} 내역 쓰기" title="${esc(mdw(d))} 내역 추가" class="flex items-center w-full min-h-[26px] rounded-md hover:bg-amber-50 cursor-pointer ${list.length ? '' : 'flex-1 items-start'}">${head}</button>`;
@@ -115,12 +116,12 @@
     const total = list.reduce((s, u) => s + u.amount, 0), byCard = {};
     list.forEach((u) => { const k = u.card_id == null ? 0 : u.card_id; (byCard[k] || (byCard[k] = { n: 0, sum: 0, id: u.card_id })).n++; byCard[k].sum += u.amount; });
     const cards = Object.values(byCard).sort((a, b) => b.sum - a.sum);
-    const noFile = list.filter((u) => !(u.files || []).length).length, noUser = list.filter((u) => !u.user).length;
+    const noFile = list.filter((u) => !(u.files || []).length).length, noUser = list.filter((u) => !u.user).length, noMer = list.filter((u) => !u.merchant).length, noAmt = list.filter((u) => !u.amount).length;
     return `<div class="grid grid-cols-2 lg:grid-cols-[1fr_0.6fr_2fr_1.2fr] gap-3">
       ${tile('총 사용액', big(won(total), '원', true), 'border-emerald-200 bg-emerald-50/50')}
       ${tile('건수', big(list.length, '건'))}
       ${tile('카드별', `<div class="flex flex-wrap gap-x-3 gap-y-1.5 text-sm font-bold text-stone-800">${cards.length ? cards.map((c) => `<span class="inline-flex items-center gap-1.5 whitespace-nowrap">${c.id == null ? '<span class="text-xs text-stone-500">카드 미지정</span>' : cardTag(c.id)}<span class="tabular-nums">${won(c.sum)}원 · ${c.n}건</span></span>`).join('') : '<span class="text-xs text-stone-400">내역 없음</span>'}</div>`, 'col-span-2 lg:col-span-1')}
-      ${tile('확인할 것', `<div class="flex flex-wrap gap-1.5">${noFile || noUser ? `${noFile ? chip('warn', `전표 없음 ${noFile}건`) : ''}${noUser ? chip('bad', `사용자 없음 ${noUser}건`) : ''}` : chip('ok', '없음')}</div>`, 'col-span-2 lg:col-span-1')}
+      ${tile('확인할 것', `<div class="flex flex-wrap gap-1.5">${noFile || noUser || noMer || noAmt ? `${noFile ? chip('warn', `전표 없음 ${noFile}건`) : ''}${noUser ? chip('bad', `사용자 없음 ${noUser}건`) : ''}${noMer ? chip('bad', `사용처 없음 ${noMer}건`) : ''}${noAmt ? chip('bad', `금액 없음 ${noAmt}건`) : ''}` : chip('ok', '없음')}</div>`, 'col-span-2 lg:col-span-1')}
     </div>`;
   }
   function listHtml(list) {
@@ -128,7 +129,7 @@
     const rows = list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
     const th = (t, cls) => `<th class="py-2.5 px-2 text-center ${cls || ''}">${t}</th>`;
     return `<div class="overflow-x-auto border border-stone-200 rounded-2xl"><table class="w-full border-collapse text-xs"><thead><tr class="bg-stone-100 border-b border-stone-200 font-extrabold text-stone-600">${th('사용일자')}${th('사용자')}${th('요청자')}${th('사용처')}${th('사용내역')}${th('금액')}${th('카드')}${th('승인번호')}${th('전표')}</tr></thead>
-      <tbody>${rows.map((u) => `<tr onclick="CorpCard.open(${u.id})" onkeydown="if(event.key==='Enter')CorpCard.open(${u.id})" tabindex="0" class="border-b border-stone-100 hover:bg-amber-50/60 cursor-pointer text-center"><td class="py-2 px-2 whitespace-nowrap tabular-nums">${esc(mdw(u.date))}</td><td class="py-2 px-2 whitespace-nowrap">${u.user ? esc(u.user) : chip('bad', '없음')}</td><td class="py-2 px-2 whitespace-nowrap">${esc(u.requester)}</td><td class="py-2 px-2 text-left font-extrabold text-stone-900">${esc(u.merchant)}</td><td class="py-2 px-2 text-left text-stone-600 max-w-[420px]">${esc(u.detail)}</td><td class="py-2 px-2 whitespace-nowrap tabular-nums font-extrabold ${u.amount < 0 ? 'text-rose-700' : 'text-stone-900'}">${won(u.amount)}</td><td class="py-2 px-2 whitespace-nowrap">${cardTag(u.card_id)}</td><td class="py-2 px-2 whitespace-nowrap tabular-nums">${esc(u.approval)}</td><td class="py-2 px-2 whitespace-nowrap">${(u.files || []).length ? chip('ok', `${u.files.length}개`) : chip('warn', '없음')}</td></tr>`).join('')}</tbody>
+      <tbody>${rows.map((u) => `<tr onclick="CorpCard.open(${u.id})" onkeydown="if(event.key==='Enter')CorpCard.open(${u.id})" tabindex="0" class="border-b border-stone-100 hover:bg-amber-50/60 cursor-pointer text-center"><td class="py-2 px-2 whitespace-nowrap tabular-nums">${esc(mdw(u.date))}</td><td class="py-2 px-2 whitespace-nowrap">${u.user ? esc(u.user) : chip('bad', '없음')}</td><td class="py-2 px-2 whitespace-nowrap">${esc(u.requester)}</td><td class="py-2 px-2 text-left font-extrabold text-stone-900">${u.merchant ? esc(u.merchant) : chip('bad', '없음')}</td><td class="py-2 px-2 text-left text-stone-600 max-w-[420px]">${esc(u.detail)}</td><td class="py-2 px-2 whitespace-nowrap tabular-nums font-extrabold ${u.amount < 0 ? 'text-rose-700' : 'text-stone-900'}">${u.amount ? won(u.amount) : chip('bad', '없음')}</td><td class="py-2 px-2 whitespace-nowrap">${cardTag(u.card_id)}</td><td class="py-2 px-2 whitespace-nowrap tabular-nums">${esc(u.approval)}</td><td class="py-2 px-2 whitespace-nowrap">${(u.files || []).length ? chip('ok', `${u.files.length}개`) : chip('warn', '없음')}</td></tr>`).join('')}</tbody>
       <tfoot><tr class="bg-stone-50 font-extrabold text-stone-900"><td colspan="5" class="py-2.5 px-3 text-left">${rows.length}건</td><td class="py-2.5 px-2 text-center tabular-nums">${won(rows.reduce((s, u) => s + u.amount, 0))}</td><td colspan="3"></td></tr></tfoot></table></div>`;
   }
   function paint() {
@@ -191,7 +192,7 @@
   function dayList(d) {
     const list = K.data.uses.filter((u) => u.date === d);
     openModal('day', `${head(esc(mdw(d)), `${list.length}건 · ${won(list.reduce((s, u) => s + u.amount, 0))}원`)}
-      <div class="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-1.5">${list.map((u) => `<button type="button" onclick="CorpCard.open(${u.id})" class="w-full flex items-center gap-3 text-left rounded-xl border border-stone-200 hover:bg-amber-50 px-3 py-2 cursor-pointer"><span class="min-w-0 flex-1"><span class="block text-sm font-extrabold text-stone-900 truncate">${esc(u.merchant)}</span><span class="block text-xs text-stone-500 truncate">${esc([u.user, u.detail].filter(Boolean).join(' · '))}</span></span>${cardTag(u.card_id)}<b class="text-sm tabular-nums ${u.amount < 0 ? 'text-rose-700' : 'text-stone-900'}">${won(u.amount)}</b></button>`).join('')}</div>
+      <div class="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-1.5">${list.map((u) => `<button type="button" onclick="CorpCard.open(${u.id})" class="w-full flex items-center gap-3 text-left rounded-xl border border-stone-200 hover:bg-amber-50 px-3 py-2 cursor-pointer"><span class="min-w-0 flex-1"><span class="block text-sm font-extrabold text-stone-900 truncate">${esc(merOf(u))}</span><span class="block text-xs text-stone-500 truncate">${esc([u.user, u.detail].filter(Boolean).join(' · '))}</span></span>${cardTag(u.card_id)}<b class="text-sm tabular-nums ${u.amount < 0 ? 'text-rose-700' : 'text-stone-900'}">${won(u.amount)}</b></button>`).join('')}</div>
       <div class="px-5 py-3 border-t border-stone-200 flex items-center gap-2">${isView() ? '' : `<button type="button" onclick="CorpCard.newAt('${d}')" class="${BTN_DARK}">사용 내역 추가</button>`}<span class="ml-auto"></span><button type="button" onclick="CorpCard.close()" class="${BTN}">닫기</button></div>`, 'max-w-[560px]');
   }
 
@@ -219,7 +220,7 @@
   }
   function edit(u) {
     newFiles = []; delFiles = []; busy = false;
-    cur = { id: u.id || 0, rev: u.rev || 0, date: u.date, card_id: u.card_id == null ? '' : u.card_id, user: u.user || '', requester: u.requester || '', amount: u.amount == null ? '' : String(u.amount), merchant: u.merchant || '', detail: u.detail || '', approval: u.approval || '', memo: u.memo || '', files: (u.files || []).slice(), by: u.id ? u : null };
+    cur = { id: u.id || 0, rev: u.rev || 0, date: u.date, card_id: u.card_id == null ? '' : u.card_id, user: u.user || '', requester: u.requester || '', amount: u.amount == null || u.amount === 0 ? '' : String(u.amount), merchant: u.merchant || '', detail: u.detail || '', approval: u.approval || '', memo: u.memo || '', files: (u.files || []).slice(), by: u.id ? u : null };
     const ro = isView(), dis = ro ? ' disabled' : '';
     const isNew = !cur.id, by = cur.by, canDel = !ro && !isNew && (isAdmin() || (by && by.created_by === K.data.email));
     const names = nameList(), cards = (K.data.cards || []).filter((c) => c.active || c.id === cur.card_id);
@@ -350,7 +351,7 @@
   async function remove() {
     if (!cur || !cur.id || busy) return;
     const n = cur.files.length;
-    if (!confirm(`'${cur.merchant} ${won(cur.amount)}원' 내역을 지울까요?${n ? `\n카드 전표 ${n}개도 함께 지워집니다.` : ''}\n지우면 되돌릴 수 없습니다. (변경 기록에는 글이 남습니다)`)) return;
+    if (!confirm(`'${cur.merchant || '(사용처 없음)'} ${won(cur.amount)}원' 내역을 지울까요?${n ? `\n카드 전표 ${n}개도 함께 지워집니다.` : ''}\n지우면 되돌릴 수 없습니다. (변경 기록에는 글이 남습니다)`)) return;
     busy = true;
     try { await api('DELETE', '/api/carduse/' + cur.id); busy = false; toast('내역을 지웠습니다'); close(true); pull(false); }
     catch (e) { busy = false; toast(e.message, true); }
