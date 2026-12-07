@@ -1,4 +1,4 @@
-// [VERSION: cloud/src/index.js v1.7 - 2026-12-07 법인 카드 사용내역(/api/carduse, /api/cards — cloud/src/cards.js) / v1.6 - 2026-11-27 /api/me 에 계정 이름(names) / v1.5 - 2026-11-27 저장 기록(/api/store/:메뉴/history · /changes) / v1.4 - 2026-11-27 계정별 메뉴 권한(/api/perms, /api/me 에 권한 포함, 공장 일지 저장·삭제는 수정 권한만) / v1.3 - 2026-11-27 메뉴 전환 표시(/api/store-active) / v1.2 - 2026-11-27 메뉴별 자료 보관소(/api/store)·구글 DB 원본 백업(/api/backup) 추가 / v1.1 - 2026-11-27 접속 코드 대신 Cloudflare Access 로그인(허용한 구글 계정) · 작성자/수정자 기록 · 화면 파일도 이 서버에서 제공 / v1.0 - 2026-11-27 신규: 공장 일지 API (D1 + R2)]
+// [VERSION: cloud/src/index.js v1.8 - 2026-12-07 법인 카드 표에 나중에 더한 칸(수량) 자동 추가 / v1.7 - 2026-12-07 법인 카드 사용내역(/api/carduse, /api/cards — cloud/src/cards.js) / v1.6 - 2026-11-27 /api/me 에 계정 이름(names) / v1.5 - 2026-11-27 저장 기록(/api/store/:메뉴/history · /changes) / v1.4 - 2026-11-27 계정별 메뉴 권한(/api/perms, /api/me 에 권한 포함, 공장 일지 저장·삭제는 수정 권한만) / v1.3 - 2026-11-27 메뉴 전환 표시(/api/store-active) / v1.2 - 2026-11-27 메뉴별 자료 보관소(/api/store)·구글 DB 원본 백업(/api/backup) 추가 / v1.1 - 2026-11-27 접속 코드 대신 Cloudflare Access 로그인(허용한 구글 계정) · 작성자/수정자 기록 · 화면 파일도 이 서버에서 제공 / v1.0 - 2026-11-27 신규: 공장 일지 API (D1 + R2)]
 // ============================================================================
 // 바로가 공장 ERP — Cloudflare Worker (DB: D1, 사진: R2, 화면: assets)
 //  - 화면 파일(index.html·*.js)과 /api/* 를 같은 주소에서 제공
@@ -20,7 +20,7 @@
 //  법인 카드 사용내역: /api/carduse, /api/cards (cloud/src/cards.js)
 // ============================================================================
 import { getEmail } from './auth.js';
-import { CARD_SCHEMA, handleCards } from './cards.js';
+import { CARD_SCHEMA, CARD_COLUMNS, handleCards } from './cards.js';
 import { STORE_SCHEMA, StoreError, listDomains, readDomain, writeDomain, putBackup, listBackups, setActive, permsFor, requireLevel, getPerms, putPerms, historyList, historyChanges } from './store.js';
 
 const SCHEMA = [
@@ -53,6 +53,10 @@ async function ensureSchema(env) {
     const cols = (await env.DB.prepare('PRAGMA table_info(factory_log)').all()).results.map((c) => c.name);
     const add = ['created_by', 'updated_by'].filter((c) => !cols.includes(c)).map((c) => env.DB.prepare(`ALTER TABLE factory_log ADD COLUMN ${c} TEXT NOT NULL DEFAULT ''`));
     if (add.length) await env.DB.batch(add);
+    for (const [table, col, type] of CARD_COLUMNS) { // 법인 카드: 먼저 만들어진 표에 없는 칸을 더함
+      const have = (await env.DB.prepare(`PRAGMA table_info(${table})`).all()).results.map((c) => c.name);
+      if (!have.includes(col)) await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`).run();
+    }
   })().catch((e) => { schemaReady = null; throw e; });
   await schemaReady;
 }

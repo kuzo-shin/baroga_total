@@ -1,7 +1,7 @@
-// [VERSION: corp_card.js v1.2 - 2026-12-07 정렬: 그날 목록의 카드 번호·금액 칸 너비를 고정해 열을 맞춤, 달력 칸의 그날 합계와 내역 금액의 오른쪽 끝을 맞춤 / v1.1 - 2026-12-07 시트에서 빈 채로 가져온 줄 표시: 사용처 없음·금액 없음을 '확인할 것'과 표에 표시 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 — 운영팀 ERP(cards.js v1.6)와 같은 내용. 달력 한 화면, 위에 그 달 총 사용액·건수·카드별 합계, 날짜를 누르면 새 내역, 막대를 누르면 내용, 카드 전표(이미지·PDF) 올리기, 엑셀·전표 내려받기, 카드 목록 관리]
+// [VERSION: corp_card.js v1.3 - 2026-12-07 수량 칸(선택): 내역 창에서 사용내역 옆에 입력, 표·내려받기·변경 기록에 표시 / v1.2 - 2026-12-07 정렬: 그날 목록의 카드 번호·금액 칸 너비를 고정해 열을 맞춤, 달력 칸의 그날 합계와 내역 금액의 오른쪽 끝을 맞춤 / v1.1 - 2026-12-07 시트에서 빈 채로 가져온 줄 표시: 사용처 없음·금액 없음을 '확인할 것'과 표에 표시 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 — 운영팀 ERP(cards.js v1.6)와 같은 내용. 달력 한 화면, 위에 그 달 총 사용액·건수·카드별 합계, 날짜를 누르면 새 내역, 막대를 누르면 내용, 카드 전표(이미지·PDF) 올리기, 엑셀·전표 내려받기, 카드 목록 관리]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 법인 카드 사용내역 (corp_card.js)  · 사용자 요청 2026-12-07 "운영팀 ERP와 동일한 내용으로"
-//  - 한 건 = 사용일자 · 카드 · 사용자 · 요청자 · 금액 · 사용처 · 사용내역 · 승인번호 · 카드 전표(이미지·PDF, 한 건에 5개)
+//  - 한 건 = 사용일자 · 카드 · 사용자 · 요청자 · 금액 · 사용처 · 사용내역 · 수량(선택, 원재료 발주 등) · 승인번호 · 카드 전표(이미지·PDF, 한 건에 5개)
 //  - 달력(일~토) 칸에는 그날 합계와 내역 막대(사용처 · 금액)를 3개까지, 더 있으면 '+N건 더보기'를 눌러 그날 목록을 봄
 //  - 자동 저장 없음: 내역 창의 [저장]을 눌러야 저장됩니다. 저장하지 않고 닫으면 확인을 물음
 //  - 금액은 원 단위, 입력 칸에도 천 단위 쉼표. 취소·환급은 음수(-)로 적음
@@ -30,6 +30,7 @@
   const icons = () => { if (window.lucide) { try { lucide.createIcons(); } catch (e) {} } };
   // 금액 칸: 천 단위 쉼표를 넣어 보여 주고, 읽을 때는 쉼표를 뺌 (음수 허용)
   const mfmt = (s) => { const neg = /^\s*-/.test(s), d = String(s).replace(/[^\d]/g, ''); return d ? (neg ? '-' : '') + Number(d).toLocaleString('ko-KR') : (neg ? '-' : ''); };
+  const qfmt = (v) => (v == null || v === '' ? '' : Number(v).toLocaleString('ko-KR', { maximumFractionDigits: 3 })); // 수량 표시
   const mval = (s) => String(s || '').replace(/[,\s]/g, '');
 
   const BTN = 'flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-bold bg-white border border-stone-200 text-stone-700 hover:bg-stone-50 transition cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed';
@@ -128,9 +129,9 @@
     if (!list.length) return `<div class="py-10 text-center text-sm text-stone-400">이 달에 적은 내역이 없습니다.${isView() ? '' : ' 달력의 날짜를 눌러 적어 주세요.'}</div>`;
     const rows = list.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
     const th = (t, cls) => `<th class="py-2.5 px-2 text-center ${cls || ''}">${t}</th>`;
-    return `<div class="overflow-x-auto border border-stone-200 rounded-2xl"><table class="w-full border-collapse text-xs"><thead><tr class="bg-stone-100 border-b border-stone-200 font-extrabold text-stone-600">${th('사용일자')}${th('사용자')}${th('요청자')}${th('사용처')}${th('사용내역')}${th('금액')}${th('카드')}${th('승인번호')}${th('전표')}</tr></thead>
-      <tbody>${rows.map((u) => `<tr onclick="CorpCard.open(${u.id})" onkeydown="if(event.key==='Enter')CorpCard.open(${u.id})" tabindex="0" class="border-b border-stone-100 hover:bg-amber-50/60 cursor-pointer text-center"><td class="py-2 px-2 whitespace-nowrap tabular-nums">${esc(mdw(u.date))}</td><td class="py-2 px-2 whitespace-nowrap">${u.user ? esc(u.user) : chip('bad', '없음')}</td><td class="py-2 px-2 whitespace-nowrap">${esc(u.requester)}</td><td class="py-2 px-2 text-left font-extrabold text-stone-900">${u.merchant ? esc(u.merchant) : chip('bad', '없음')}</td><td class="py-2 px-2 text-left text-stone-600 max-w-[420px]">${esc(u.detail)}</td><td class="py-2 px-2 whitespace-nowrap tabular-nums font-extrabold ${u.amount < 0 ? 'text-rose-700' : 'text-stone-900'}">${u.amount ? won(u.amount) : chip('bad', '없음')}</td><td class="py-2 px-2 whitespace-nowrap">${cardTag(u.card_id)}</td><td class="py-2 px-2 whitespace-nowrap tabular-nums">${esc(u.approval)}</td><td class="py-2 px-2 whitespace-nowrap">${(u.files || []).length ? chip('ok', `${u.files.length}개`) : chip('warn', '없음')}</td></tr>`).join('')}</tbody>
-      <tfoot><tr class="bg-stone-50 font-extrabold text-stone-900"><td colspan="5" class="py-2.5 px-3 text-left">${rows.length}건</td><td class="py-2.5 px-2 text-center tabular-nums">${won(rows.reduce((s, u) => s + u.amount, 0))}</td><td colspan="3"></td></tr></tfoot></table></div>`;
+    return `<div class="overflow-x-auto border border-stone-200 rounded-2xl"><table class="w-full border-collapse text-xs"><thead><tr class="bg-stone-100 border-b border-stone-200 font-extrabold text-stone-600">${th('사용일자')}${th('사용자')}${th('요청자')}${th('사용처')}${th('사용내역')}${th('수량')}${th('금액')}${th('카드')}${th('승인번호')}${th('전표')}</tr></thead>
+      <tbody>${rows.map((u) => `<tr onclick="CorpCard.open(${u.id})" onkeydown="if(event.key==='Enter')CorpCard.open(${u.id})" tabindex="0" class="border-b border-stone-100 hover:bg-amber-50/60 cursor-pointer text-center"><td class="py-2 px-2 whitespace-nowrap tabular-nums">${esc(mdw(u.date))}</td><td class="py-2 px-2 whitespace-nowrap">${u.user ? esc(u.user) : chip('bad', '없음')}</td><td class="py-2 px-2 whitespace-nowrap">${esc(u.requester)}</td><td class="py-2 px-2 text-left font-extrabold text-stone-900">${u.merchant ? esc(u.merchant) : chip('bad', '없음')}</td><td class="py-2 px-2 text-left text-stone-600 max-w-[420px]">${esc(u.detail)}</td><td class="py-2 px-2 whitespace-nowrap tabular-nums">${qfmt(u.qty)}</td><td class="py-2 px-2 whitespace-nowrap tabular-nums font-extrabold ${u.amount < 0 ? 'text-rose-700' : 'text-stone-900'}">${u.amount ? won(u.amount) : chip('bad', '없음')}</td><td class="py-2 px-2 whitespace-nowrap">${cardTag(u.card_id)}</td><td class="py-2 px-2 whitespace-nowrap tabular-nums">${esc(u.approval)}</td><td class="py-2 px-2 whitespace-nowrap">${(u.files || []).length ? chip('ok', `${u.files.length}개`) : chip('warn', '없음')}</td></tr>`).join('')}</tbody>
+      <tfoot><tr class="bg-stone-50 font-extrabold text-stone-900"><td colspan="6" class="py-2.5 px-3 text-left">${rows.length}건</td><td class="py-2.5 px-2 text-center tabular-nums">${won(rows.reduce((s, u) => s + u.amount, 0))}</td><td colspan="3"></td></tr></tfoot></table></div>`;
   }
   function paint() {
     const el = root(); if (!el) return;
@@ -220,7 +221,7 @@
   }
   function edit(u) {
     newFiles = []; delFiles = []; busy = false;
-    cur = { id: u.id || 0, rev: u.rev || 0, date: u.date, card_id: u.card_id == null ? '' : u.card_id, user: u.user || '', requester: u.requester || '', amount: u.amount == null || u.amount === 0 ? '' : String(u.amount), merchant: u.merchant || '', detail: u.detail || '', approval: u.approval || '', memo: u.memo || '', files: (u.files || []).slice(), by: u.id ? u : null };
+    cur = { id: u.id || 0, rev: u.rev || 0, date: u.date, card_id: u.card_id == null ? '' : u.card_id, user: u.user || '', requester: u.requester || '', amount: u.amount == null || u.amount === 0 ? '' : String(u.amount), merchant: u.merchant || '', detail: u.detail || '', qty: u.qty == null ? '' : u.qty, approval: u.approval || '', memo: u.memo || '', files: (u.files || []).slice(), by: u.id ? u : null };
     const ro = isView(), dis = ro ? ' disabled' : '';
     const isNew = !cur.id, by = cur.by, canDel = !ro && !isNew && (isAdmin() || (by && by.created_by === K.data.email));
     const names = nameList(), cards = (K.data.cards || []).filter((c) => c.active || c.id === cur.card_id);
@@ -238,7 +239,10 @@
           <div><label class="${LABEL}" for="ccCard">카드</label><select id="ccCard" class="${INPUT} cursor-pointer"${dis}><option value="">${cards.length ? '선택' : '등록된 카드 없음'}</option>${cards.map((c) => `<option value="${c.id}"${c.id === cur.card_id ? ' selected' : ''}>${esc(cardName(c.id))}</option>`).join('')}</select></div>
           <div><label class="${LABEL}" for="ccApp">카드 승인번호</label><input type="text" id="ccApp" inputmode="numeric" maxlength="40" value="${esc(cur.approval)}" placeholder="전표의 승인번호" class="${INPUT} tabular-nums"${dis}></div>
         </div>
-        <div><label class="${LABEL}" for="ccDet">사용내역</label><textarea id="ccDet" rows="3" maxlength="2000" class="${INPUT} !h-auto py-2 resize-y leading-relaxed"${dis}>${esc(cur.detail)}</textarea></div>
+        <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_150px] gap-3">
+          <div><label class="${LABEL}" for="ccDet">사용내역</label><textarea id="ccDet" rows="3" maxlength="2000" class="${INPUT} !h-auto py-2 resize-y leading-relaxed"${dis}>${esc(cur.detail)}</textarea></div>
+          <div><label class="${LABEL}" for="ccQty">수량 <span class="font-semibold text-stone-400">선택</span></label><input type="text" inputmode="decimal" autocomplete="off" id="ccQty" maxlength="14" value="${esc(qfmt(cur.qty))}" placeholder="예: 120" class="${INPUT} text-right tabular-nums"${dis}></div>
+        </div>
         <div><span class="${LABEL}">카드전표 이미지 or PDF 첨부</span><div id="ccFiles"></div></div>
         ${cur.memo ? `<div class="text-xs text-stone-500">확인 메모(시트에서 가져옴): ${esc(cur.memo)}</div>` : ''}
       </div>
@@ -321,10 +325,11 @@
   async function save() {
     if (!cur || busy) return;
     const btn = $id('ccSave');
-    const body = { id: cur.id || undefined, rev: cur.rev, date: $id('ccDate').value, card_id: $id('ccCard').value, user: $id('ccUser').value, requester: $id('ccReq').value, amount: mval($id('ccAmt').value), merchant: $id('ccMer').value.trim(), detail: $id('ccDet').value, approval: $id('ccApp').value };
+    const body = { id: cur.id || undefined, rev: cur.rev, date: $id('ccDate').value, card_id: $id('ccCard').value, user: $id('ccUser').value, requester: $id('ccReq').value, amount: mval($id('ccAmt').value), merchant: $id('ccMer').value.trim(), detail: $id('ccDet').value, qty: mval($id('ccQty').value), approval: $id('ccApp').value };
     if (!body.date) { toast('사용일자를 넣어 주세요', true); $id('ccDate').focus(); return; }
     if (!/^-?\d+$/.test(body.amount) || Number(body.amount) === 0) { toast('금액을 숫자로 넣어 주세요', true); $id('ccAmt').focus(); return; }
     if (!body.merchant) { toast('사용처를 적어 주세요', true); $id('ccMer').focus(); return; }
+    if (body.qty !== '' && !/^\d+(\.\d{1,3})?$/.test(body.qty)) { toast('수량을 숫자로 넣어 주세요', true); $id('ccQty').focus(); return; }
     busy = true; btn.disabled = true; btn.textContent = '저장 중';
     const fails = [];
     try {
@@ -357,18 +362,18 @@
     catch (e) { busy = false; toast(e.message, true); }
   }
   const ACT = { 'carduse.create': '새로 적음', 'carduse.update': '고침', 'carduse.file.add': '전표 올림', 'carduse.file.delete': '전표 지움', 'carduse.delete': '지움' };
-  const FIELD = { date: '사용일자', card_id: '카드', user: '사용자', requester: '요청자', amount: '금액', merchant: '사용처', detail: '사용내역', approval: '승인번호' };
+  const FIELD = { date: '사용일자', card_id: '카드', user: '사용자', requester: '요청자', amount: '금액', merchant: '사용처', detail: '사용내역', qty: '수량', approval: '승인번호' };
   async function audit() {
     if (!cur || !cur.id) return;
     if (dirty && !confirm('저장하지 않은 내용이 있습니다. 변경 기록을 보면 사라집니다. 볼까요?')) return;
     const id = cur.id; let rows;
     try { rows = (await api('GET', `/api/carduse/${id}/audit`)).rows; } catch (e) { toast(e.message, true); return; }
     close(true);
-    const val = (k, v) => (k === 'card_id' ? (v == null || v === '' ? '없음' : cardName(Number(v)) || `#${v}`) : k === 'amount' ? won(v) : String(v == null ? '' : v) || '빈칸');
+    const val = (k, v) => (k === 'card_id' ? (v == null || v === '' ? '없음' : cardName(Number(v)) || `#${v}`) : k === 'amount' ? won(v) : k === 'qty' ? (qfmt(v) || '빈칸') : String(v == null ? '' : v) || '빈칸');
     const line = (a) => {
       let b = null, f = null; try { b = a.before ? JSON.parse(a.before) : null; f = a.after ? JSON.parse(a.after) : null; } catch (e) {}
       let what = '';
-      if (a.action === 'carduse.update' && b && f) { const old = { date: b.use_date, card_id: b.card_id, user: b.user_name || '', requester: b.requester || '', amount: b.amount, merchant: b.merchant || '', detail: b.detail || '', approval: b.approval || '' }; what = Object.keys(FIELD).filter((k) => String(old[k] ?? '') !== String(f[k] ?? '')).map((k) => `${FIELD[k]}: ${esc(val(k, old[k]))} → <b>${esc(val(k, f[k]))}</b>`).join(' · ') || '바뀐 칸 없음'; }
+      if (a.action === 'carduse.update' && b && f) { const old = { date: b.use_date, card_id: b.card_id, user: b.user_name || '', requester: b.requester || '', amount: b.amount, merchant: b.merchant || '', detail: b.detail || '', qty: b.qty == null ? '' : b.qty, approval: b.approval || '' }; what = Object.keys(FIELD).filter((k) => String(old[k] ?? '') !== String(f[k] ?? '')).map((k) => `${FIELD[k]}: ${esc(val(k, old[k]))} → <b>${esc(val(k, f[k]))}</b>`).join(' · ') || '바뀐 칸 없음'; }
       else if (/file/.test(a.action)) what = esc(((f || b) || {}).name || '');
       return `<div class="py-2 border-b border-stone-100 text-xs"><div class="flex flex-wrap items-center gap-x-2"><b class="text-stone-900">${esc(ACT[a.action] || a.action)}</b><span class="text-stone-500 tabular-nums">${esc(String(a.at).slice(0, 16))}</span><span class="text-stone-600">${esc(String(a.actor).startsWith('import:') ? '시트에서 가져옴' : who(a.actor))}</span></div>${what ? `<div class="mt-0.5 text-stone-700">${what}</div>` : ''}</div>`;
     };
@@ -387,13 +392,13 @@
       return { no, u, card: c ? c.name : '', last4: c ? c.last4 || '' : '', files }; });
   }
   function exportBook(rows) {
-    const H = ['순번', '사용일자', '카드', '카드번호', '사용자', '요청자', '사용처', '사용내역', '금액', '승인번호', '전표 수', '전표 파일', '확인 메모'].map((v) => ({ v, s: 'h' }));
-    const body = rows.map((r) => [r.no, r.u.date, r.card, r.last4, r.u.user, r.u.requester, r.u.merchant, r.u.detail, { v: r.u.amount, s: 'n' }, r.u.approval, r.files.length, r.files.map((f) => f.name).join(', '), r.u.memo]);
+    const H = ['순번', '사용일자', '카드', '카드번호', '사용자', '요청자', '사용처', '사용내역', '수량', '금액', '승인번호', '전표 수', '전표 파일', '확인 메모'].map((v) => ({ v, s: 'h' }));
+    const body = rows.map((r) => [r.no, r.u.date, r.card, r.last4, r.u.user, r.u.requester, r.u.merchant, r.u.detail, r.u.qty == null ? '' : r.u.qty, { v: r.u.amount, s: 'n' }, r.u.approval, r.files.length, r.files.map((f) => f.name).join(', '), r.u.memo]);
     const total = rows.reduce((s, r) => s + r.u.amount, 0);
     const by = {}; rows.forEach((r) => { const k = r.last4 + '|' + r.card; (by[k] || (by[k] = { card: r.card || '카드 미지정', last4: r.last4, n: 0, sum: 0 })).n++; by[k].sum += r.u.amount; });
     const cards = Object.values(by).sort((a, b) => b.sum - a.sum);
     return [
-      { name: `${K.ym} 사용내역`, cols: [6, 12, 18, 9, 10, 10, 26, 40, 13, 14, 7, 44, 44], rows: [H].concat(body, [['', '', '', '', '', '', { v: '합계', s: 'b' }, { v: `${rows.length}건`, s: 'b' }, { v: total, s: 'nb' }]]) },
+      { name: `${K.ym} 사용내역`, cols: [6, 12, 18, 9, 10, 10, 26, 40, 8, 13, 14, 7, 44, 44], rows: [H].concat(body, [['', '', '', '', '', '', { v: '합계', s: 'b' }, { v: `${rows.length}건`, s: 'b' }, '', { v: total, s: 'nb' }]]) },
       { name: '카드별 합계', cols: [22, 10, 8, 14], rows: [['카드', '카드번호', '건수', '금액'].map((v) => ({ v, s: 'h' }))].concat(cards.map((c) => [c.card, c.last4, c.n, { v: c.sum, s: 'n' }]), [[{ v: '합계', s: 'b' }, '', { v: rows.length, s: 'b' }, { v: total, s: 'nb' }]]) },
     ];
   }
@@ -411,9 +416,9 @@
     openModal('export', `${head(`${y}년 ${m}월 법인 카드 사용내역 내려받기`, '미리보기 · 엑셀에 이 표가 그대로 들어갑니다')}
       <div class="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-3">
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${tile('총 사용액', big(won(total), '원', true), 'border-emerald-200 bg-emerald-50/50')}${tile('건수', big(rows.length, '건'))}${tile('첨부한 전표', big(nFiles, '개'))}${tile('확인할 것', `<div class="flex flex-wrap gap-1.5">${noFile || noUser || noApp ? `${noFile ? chip('warn', `전표 없음 ${noFile}건`) : ''}${noUser ? chip('bad', `사용자 없음 ${noUser}건`) : ''}${noApp ? chip('warn', `승인번호 없음 ${noApp}건`) : ''}` : chip('ok', '없음')}</div>`)}</div>
-        ${rows.length ? `<div class="overflow-auto border border-stone-200 rounded-2xl max-h-[46vh]"><table class="w-full border-collapse text-xs"><thead class="sticky top-0"><tr class="bg-stone-100 border-b border-stone-200 font-extrabold text-stone-600">${['순번', '사용일자', '카드', '사용자', '요청자', '사용처', '사용내역', '금액', '승인번호', '전표'].map(th).join('')}</tr></thead>
-          <tbody>${rows.map((r) => `<tr class="border-b border-stone-100 text-center"><td class="py-1.5 px-2 tabular-nums">${r.no}</td><td class="py-1.5 px-2 whitespace-nowrap tabular-nums">${esc(r.u.date)}</td><td class="py-1.5 px-2 whitespace-nowrap">${cardTag(r.u.card_id)}</td><td class="py-1.5 px-2 whitespace-nowrap">${esc(r.u.user)}</td><td class="py-1.5 px-2 whitespace-nowrap">${esc(r.u.requester)}</td><td class="py-1.5 px-2 text-left font-extrabold text-stone-900">${esc(r.u.merchant)}</td><td class="py-1.5 px-2 text-left text-stone-600">${esc(r.u.detail)}</td><td class="py-1.5 px-2 whitespace-nowrap tabular-nums font-bold">${won(r.u.amount)}</td><td class="py-1.5 px-2 whitespace-nowrap tabular-nums">${esc(r.u.approval)}</td><td class="py-1.5 px-2 whitespace-nowrap">${r.files.length ? `${r.files.length}개` : chip('warn', '없음')}</td></tr>`).join('')}</tbody>
-          <tfoot><tr class="bg-stone-50 font-extrabold"><td colspan="7" class="py-2 px-3 text-left">합계 ${rows.length}건</td><td class="py-2 px-2 text-center tabular-nums">${won(total)}</td><td colspan="2"></td></tr></tfoot></table></div>` : '<div class="py-10 text-center text-sm text-stone-400">이 달에 적은 내역이 없습니다.</div>'}
+        ${rows.length ? `<div class="overflow-auto border border-stone-200 rounded-2xl max-h-[46vh]"><table class="w-full border-collapse text-xs"><thead class="sticky top-0"><tr class="bg-stone-100 border-b border-stone-200 font-extrabold text-stone-600">${['순번', '사용일자', '카드', '사용자', '요청자', '사용처', '사용내역', '수량', '금액', '승인번호', '전표'].map(th).join('')}</tr></thead>
+          <tbody>${rows.map((r) => `<tr class="border-b border-stone-100 text-center"><td class="py-1.5 px-2 tabular-nums">${r.no}</td><td class="py-1.5 px-2 whitespace-nowrap tabular-nums">${esc(r.u.date)}</td><td class="py-1.5 px-2 whitespace-nowrap">${cardTag(r.u.card_id)}</td><td class="py-1.5 px-2 whitespace-nowrap">${esc(r.u.user)}</td><td class="py-1.5 px-2 whitespace-nowrap">${esc(r.u.requester)}</td><td class="py-1.5 px-2 text-left font-extrabold text-stone-900">${esc(r.u.merchant)}</td><td class="py-1.5 px-2 text-left text-stone-600">${esc(r.u.detail)}</td><td class="py-1.5 px-2 whitespace-nowrap tabular-nums">${qfmt(r.u.qty)}</td><td class="py-1.5 px-2 whitespace-nowrap tabular-nums font-bold">${won(r.u.amount)}</td><td class="py-1.5 px-2 whitespace-nowrap tabular-nums">${esc(r.u.approval)}</td><td class="py-1.5 px-2 whitespace-nowrap">${r.files.length ? `${r.files.length}개` : chip('warn', '없음')}</td></tr>`).join('')}</tbody>
+          <tfoot><tr class="bg-stone-50 font-extrabold"><td colspan="8" class="py-2 px-3 text-left">합계 ${rows.length}건</td><td class="py-2 px-2 text-center tabular-nums">${won(total)}</td><td colspan="2"></td></tr></tfoot></table></div>` : '<div class="py-10 text-center text-sm text-stone-400">이 달에 적은 내역이 없습니다.</div>'}
         <div class="text-xs text-stone-500" id="ccExpMsg">엑셀에는 '카드별 합계' 시트가 하나 더 들어갑니다. 전표 파일 이름은 '순번_날짜_사용처_금액'이라 엑셀의 순번으로 찾을 수 있습니다. 내려받은 기록(누가, 언제, 어느 달)은 서버에 남습니다.</div>
       </div>
       <div class="px-5 py-3 border-t border-stone-200 flex flex-wrap items-center gap-2"><span class="ml-auto"></span><button type="button" onclick="CorpCard.close()" class="${BTN}">닫기</button><button type="button" id="ccExpX" onclick="CorpCard.exportRun(false)" class="${BTN_XLS}"${rows.length ? '' : ' disabled'}>엑셀 내려받기</button><button type="button" id="ccExpZ" onclick="CorpCard.exportRun(true)" class="${BTN_DARK}"${rows.length && nFiles ? '' : ' disabled'}>엑셀 + 전표 ${nFiles}개 내려받기 (zip)</button></div>`, 'max-w-[1180px]');
