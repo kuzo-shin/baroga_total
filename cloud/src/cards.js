@@ -1,4 +1,4 @@
-// [VERSION: cloud/src/cards.js v1.0 - 2026-12-07 신규: 법인 카드 사용내역 (운영팀 ERP cards v1.1 과 같은 내용 — 달력 한 화면, 카드 전표 올리기, 시트에서 가져오기, 내려받기 기록)]
+// [VERSION: cloud/src/cards.js v1.1 - 2026-12-07 시트에서 가져올 때는 사용처·금액이 빈 줄도 빈 채로 받음(금액 빈칸 = 0). 화면에서 적을 때는 그대로 필수 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 (운영팀 ERP cards v1.1 과 같은 내용 — 달력 한 화면, 카드 전표 올리기, 시트에서 가져오기, 내려받기 기록)]
 // ============================================================================
 // 법인 카드 사용내역 — 운영팀 ERP(gontran_operations src/cards.js v1.1)를 바로가 ERP 서버 틀에 맞춰 옮김 (사용자 요청 2026-12-07)
 //  - 한 건(card_use) = 사용일자 · 카드 · 사용자 · 요청자 · 금액 · 사용처 · 사용내역 · 승인번호 · 카드 전표(이미지·PDF 여러 개)
@@ -8,7 +8,7 @@
 //  - 모든 저장은 변경 기록(card_audit)에 남김. 운영팀과 달리 이 서버에는 공용 변경 기록 표가 없어 이 메뉴 전용 표를 둠
 //  - 전표 파일: Cloudflare R2 (env.PHOTOS, 공장 일지 사진과 같은 저장소의 carduse/ 아래). 연결이 없으면 글은 저장되고 파일만 503
 //  - 가져오기(/api/carduse/import): 줄마다 src(탭·순번 등)가 같으면 다시 넣지 않음. 카드 끝 4자리가 처음 보는 것이면 카드 목록에 자동으로 더함
-//  - 금액은 원 단위 정수. 취소·환급은 음수로 적음(0 은 안 됨). 전체 카드 번호는 받지 않음(끝 4자리만)
+//  - 금액은 원 단위 정수. 취소·환급은 음수로 적음(0 은 안 됨 — 시트에서 가져온 빈 줄만 0). 전체 카드 번호는 받지 않음(끝 4자리만)
 //
 //   GET    /api/carduse?from=&to=            기간의 사용내역 + 전표 목록 + 카드 목록 + 이름 목록
 //   PUT    /api/carduse                      한 건 새로 만들기·고치기 (고칠 때는 id·rev)
@@ -54,11 +54,11 @@ async function readBody(request, max) {
   try { const b = JSON.parse(t); if (!b || typeof b !== 'object') throw new Error('x'); return b; } catch (e) { throw fail(400, '보낸 자료를 읽을 수 없습니다.'); }
 }
 
-function cleanUse(b) {
+function cleanUse(b, loose) { // loose: 시트에서 가져올 때 — 사용처·금액이 비어 있어도 받음
   const date = str(b.date, 10); if (!isDate(date)) throw fail(400, '사용일자를 넣어 주세요');
   const raw = String(b.amount ?? '').replace(/[,\s원]/g, ''), amount = Number(raw);
-  if (raw === '' || !Number.isFinite(amount) || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 1e10) throw fail(400, '금액을 원 단위 숫자로 넣어 주세요 (취소·환급은 음수)');
-  const merchant = str(b.merchant, LIMIT.merchant); if (!merchant) throw fail(400, '사용처를 적어 주세요');
+  if (!Number.isFinite(amount) || !Number.isInteger(amount) || Math.abs(amount) > 1e10 || (!loose && (raw === '' || amount === 0))) throw fail(400, '금액을 원 단위 숫자로 넣어 주세요 (취소·환급은 음수)');
+  const merchant = str(b.merchant, LIMIT.merchant); if (!merchant && !loose) throw fail(400, '사용처를 적어 주세요');
   const card = b.card_id == null || b.card_id === '' ? null : Number(b.card_id);
   if (card != null && !Number.isInteger(card)) throw fail(400, '카드를 다시 골라 주세요');
   return { date, card_id: card, user: str(b.user, LIMIT.name), requester: str(b.requester, LIMIT.name), amount, merchant, detail: str(b.detail, LIMIT.detail), approval: str(b.approval, LIMIT.approval), memo: str(b.memo, LIMIT.memo), category: str(b.category, 30) };
@@ -234,7 +234,7 @@ export async function handleCards({ path, method, url, request, env, email }) {
     const clean = rows.map((x, i) => {
       const src = str(x.src, 60); if (!src) throw fail(400, `${i + 1}번째 줄: src 가 없습니다`);
       const last4 = str(x.card_last4, 10); if (last4 && !/^\d{4}$/.test(last4)) throw fail(400, `${i + 1}번째 줄: 카드 끝 번호는 숫자 4자리입니다`);
-      let v; try { v = cleanUse(x); } catch (e) { throw fail(400, `${i + 1}번째 줄(${src}): ${e.message}`); }
+      let v; try { v = cleanUse(x, true); } catch (e) { throw fail(400, `${i + 1}번째 줄(${src}): ${e.message}`); }
       return Object.assign(v, { src, last4, card_name: str(x.card_name, 40) });
     });
     const { results: cards } = await DB.prepare('SELECT id, name, last4 FROM cards').all();

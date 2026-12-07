@@ -69,7 +69,12 @@ as = 'kim@example.com'; r = await call('DELETE', `/api/carduse/${U.id}`); assert
 // 가져오기: 관리자만. src 가 같으면 다시 넣지 않음, 처음 보는 카드 끝 번호는 카드 목록에 더함, 300줄도 쿼리 제한 안에서
 r = await call('POST', '/api/carduse/import', { rows: [{ src: 't|1', date: '2026-10-01', amount: 1000, merchant: '가' }] }); assert.strictEqual(r.status, 403);
 as = 'boss@example.com';
-r = await call('POST', '/api/carduse/import', { rows: [{ src: 't|1', date: '2026-10-01', amount: 0, merchant: '가' }] }); assert.strictEqual(r.status, 400);
+r = await call('POST', '/api/carduse/import', { rows: [{ src: 't|1', date: '', amount: 5, merchant: '가' }] }); assert.strictEqual(r.status, 400, '날짜는 가져올 때도 필수');
+r = await call('POST', '/api/carduse/import', { rows: [{ src: 't|1', date: '2026-10-01', amount: '12.5', merchant: '가' }] }); assert.strictEqual(r.status, 400);
+// 시트의 빈 칸은 빈 채로: 사용처 없음, 금액 없음(0)
+r = await call('POST', '/api/carduse/import', { rows: [{ src: 'blank|1', date: '2026-09-01', amount: '', merchant: '' }, { src: 'blank|2', date: '2026-09-02', amount: 700, merchant: '' }] }); assert.ok(r.j.ok, JSON.stringify(r.j)); assert.strictEqual(r.j.result.added, 2);
+r = await call('GET', '/api/carduse?from=2026-09-01&to=2026-09-30'); assert.deepStrictEqual(r.j.uses.map((u) => [u.amount, u.merchant]), [[0, ''], [700, '']]);
+r = await call('PUT', '/api/carduse', { id: r.j.uses[0].id, rev: 1, date: '2026-09-01', amount: 0, merchant: '' }); assert.strictEqual(r.status, 400, '화면에서 고칠 때는 금액·사용처 필수');
 const rows = Array.from({ length: 300 }, (_, i) => ({ src: `26.10|${i + 1}`, date: `2026-10-${String((i % 28) + 1).padStart(2, '0')}`, card_last4: i % 2 ? '2222' : '3333', card_name: '다 카드', user: i % 3 ? '가과장' : '', amount: 1000 + i, merchant: `상호${i}`, detail: '', approval: String(10000000 + i), memo: '확인 메모', category: '택시' }));
 r = await call('POST', '/api/carduse/import', { rows }); assert.ok(r.j.ok, JSON.stringify(r.j)); assert.deepStrictEqual(r.j.result, { rows: 300, added: 300, skipped: 0, cards: ['3333'] });
 r = await call('POST', '/api/carduse/import', { rows: rows.slice(0, 50).concat([{ src: '26.10|999', date: '2026-10-31', card_last4: '2222', amount: 7, merchant: '새 줄' }]) }); assert.deepStrictEqual(r.j.result, { rows: 51, added: 1, skipped: 50, cards: [] });
