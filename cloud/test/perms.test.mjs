@@ -7,7 +7,7 @@ const call = async (email, method, path, body) => { const res = await worker.fet
 const put1 = (email, domain, baseRev) => call(email, 'PUT', '/api/store/' + domain, { baseRev, put: { _manifest: JSON.stringify({ n: baseRev }) } });
 let r;
 // 권한을 정하기 전: 누구나 수정 (지금까지와 같음)
-r = await call('kim@example.com', 'GET', '/api/me'); assert.strictEqual(r.j.admin, false); assert.strictEqual(r.j.levels.price, 'edit'); assert.strictEqual(Object.keys(r.j.levels).length, 8);
+r = await call('kim@example.com', 'GET', '/api/me'); assert.strictEqual(r.j.admin, false); assert.strictEqual(r.j.levels.price, 'edit'); assert.strictEqual(Object.keys(r.j.levels).length, 9);
 r = await put1('kim@example.com', 'price', 0); assert.strictEqual(r.s, 200);
 // 관리자만 설정을 보고 바꿈
 r = await call('kim@example.com', 'GET', '/api/perms'); assert.strictEqual(r.s, 403);
