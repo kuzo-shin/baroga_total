@@ -1,4 +1,4 @@
-// [VERSION: cloud/src/store.js v1.5 - 2026-11-27 안내·오류 문구 정리('판'·'조각' 표현 삭제, 보기→조회) / v1.4 - 2026-11-27 계정 이름(권한 설정에 names) — /api/me 로 모두에게 내려 주어 화면에 이메일 대신 이름 표시 / v1.3 - 2026-11-27 저장 기록(/history: 판별 시각·사람·바뀐 조각, /changes?rev=N: 그 판에서 바뀐 조각의 전·후) / v1.2 - 2026-11-27 계정별 메뉴 권한(수정·보기·숨김) — 저장은 '수정' 권한만 / v1.1 - 2026-11-27 메뉴별 전환 표시(active): 켜진 메뉴만 화면이 Cloudflare 를 읽고 씀 / v1.0 - 2026-11-27 신규: 메뉴별 자료 보관소(조각 저장 + 지난 판 보관) · 구글 DB 원본 백업]
+// [VERSION: cloud/src/store.js v1.6 - 2026-12-07 권한 메뉴에 법인 카드(corp_card) 추가, StoreError 내보냄 / v1.5 - 2026-11-27 안내·오류 문구 정리('판'·'조각' 표현 삭제, 보기→조회) / v1.4 - 2026-11-27 계정 이름(권한 설정에 names) — /api/me 로 모두에게 내려 주어 화면에 이메일 대신 이름 표시 / v1.3 - 2026-11-27 저장 기록(/history: 판별 시각·사람·바뀐 조각, /changes?rev=N: 그 판에서 바뀐 조각의 전·후) / v1.2 - 2026-11-27 계정별 메뉴 권한(수정·보기·숨김) — 저장은 '수정' 권한만 / v1.1 - 2026-11-27 메뉴별 전환 표시(active): 켜진 메뉴만 화면이 Cloudflare 를 읽고 씀 / v1.0 - 2026-11-27 신규: 메뉴별 자료 보관소(조각 저장 + 지난 판 보관) · 구글 DB 원본 백업]
 // ============================================================================
 // 메뉴별 자료 보관소 — 구글 시트 DB(메뉴마다 JSON 한 덩어리)를 옮겨 오는 곳
 //  - 메뉴(domain)의 자료를 '조각(section)'으로 나눠 보관: 달별 기록, 품목별 레시피처럼. 바뀐 조각만 올림
@@ -34,7 +34,7 @@ function domainOf(d) { if (!DOMAINS.includes(d)) throw new StoreError(404, '없�
 //  메뉴마다 edit(수정) · view(보기) · none(숨김). 관리자(ADMIN_EMAILS)는 항상 모두 수정
 //  store_flags 의 'perms' = { def: {메뉴:단계}, users: { 이메일: {메뉴:단계} } }. 적히지 않은 것은 def, def 에도 없으면 edit (권한을 정하기 전과 같음)
 //  서버가 막는 것: 저장(수정 권한이 아니면 403). 읽기는 막지 않음 — 메뉴끼리 자료를 서로 읽어 계산하기 때문(예: 생산일지 ← 제품단가). 숨김은 화면에서 메뉴를 가리는 것
-export const MENUS = ['raw', 'recipe', 'price', 'production', 'ms_inbound', 'ms_stock', 'invoice', 'factory_log'];
+export const MENUS = ['raw', 'recipe', 'price', 'production', 'ms_inbound', 'ms_stock', 'invoice', 'factory_log', 'corp_card'];
 const LEVELS = ['edit', 'view', 'none'];
 const menuOfDomain = (d) => (d === 'price_compare' ? 'raw' : d);
 export const adminList = (env) => String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
