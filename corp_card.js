@@ -1,4 +1,4 @@
-// [VERSION: corp_card.js v1.7 - 2026-12-08 기간 고르기를 원재료 메뉴처럼(연도 + 연간전체·1~12월), 분류별 금액 가로 막대 그래프, 연간전체에서 월별 사용액 그래프·월별 합계 표 / v1.6 - 2026-12-08 분류별 요약: 7개 분류를 늘 모두 보여 줌(없으면 0), 목록에 없는 예전 값은 '분류 없음'에 합쳐 총 사용액과 합이 맞게, 건수 굵게, '확인할 것' 칸을 좁힘 / v1.5 - 2026-12-08 분류(사용 목적 7가지): 위 요약의 '카드별'을 '분류별'(건수·금액)로 바꿈, 내역 창에 분류 고르기, 표·내려받기·변경 기록에 분류 / v1.4 - 2026-12-08 표의 전표 칸: 개수 대신 체크 표시(있음) / 없음 / v1.3 - 2026-12-07 수량 칸(선택): 내역 창에서 사용내역 옆에 입력, 표·내려받기·변경 기록에 표시 / v1.2 - 2026-12-07 정렬: 그날 목록의 카드 번호·금액 칸 너비를 고정해 열을 맞춤, 달력 칸의 그날 합계와 내역 금액의 오른쪽 끝을 맞춤 / v1.1 - 2026-12-07 시트에서 빈 채로 가져온 줄 표시: 사용처 없음·금액 없음을 '확인할 것'과 표에 표시 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 — 운영팀 ERP(cards.js v1.6)와 같은 내용. 달력 한 화면, 위에 그 달 총 사용액·건수·카드별 합계, 날짜를 누르면 새 내역, 막대를 누르면 내용, 카드 전표(이미지·PDF) 올리기, 엑셀·전표 내려받기, 카드 목록 관리]
+// [VERSION: corp_card.js v1.8 - 2026-12-08 달 보기: 요약 카드(총 사용액·건수·확인할 것)를 왼쪽, 분류별 금액 그래프를 오른쪽에 나란히 놓아 빈 자리를 줄임 / v1.7 - 2026-12-08 기간 고르기를 원재료 메뉴처럼(연도 + 연간전체·1~12월), 분류별 금액 가로 막대 그래프, 연간전체에서 월별 사용액 그래프·월별 합계 표 / v1.6 - 2026-12-08 분류별 요약: 7개 분류를 늘 모두 보여 줌(없으면 0), 목록에 없는 예전 값은 '분류 없음'에 합쳐 총 사용액과 합이 맞게, 건수 굵게, '확인할 것' 칸을 좁힘 / v1.5 - 2026-12-08 분류(사용 목적 7가지): 위 요약의 '카드별'을 '분류별'(건수·금액)로 바꿈, 내역 창에 분류 고르기, 표·내려받기·변경 기록에 분류 / v1.4 - 2026-12-08 표의 전표 칸: 개수 대신 체크 표시(있음) / 없음 / v1.3 - 2026-12-07 수량 칸(선택): 내역 창에서 사용내역 옆에 입력, 표·내려받기·변경 기록에 표시 / v1.2 - 2026-12-07 정렬: 그날 목록의 카드 번호·금액 칸 너비를 고정해 열을 맞춤, 달력 칸의 그날 합계와 내역 금액의 오른쪽 끝을 맞춤 / v1.1 - 2026-12-07 시트에서 빈 채로 가져온 줄 표시: 사용처 없음·금액 없음을 '확인할 것'과 표에 표시 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 — 운영팀 ERP(cards.js v1.6)와 같은 내용. 달력 한 화면, 위에 그 달 총 사용액·건수·카드별 합계, 날짜를 누르면 새 내역, 막대를 누르면 내용, 카드 전표(이미지·PDF) 올리기, 엑셀·전표 내려받기, 카드 목록 관리]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 법인 카드 사용내역 (corp_card.js)  · 사용자 요청 2026-12-07 "운영팀 ERP와 동일한 내용으로"
 //  - 한 건 = 사용일자 · 카드 · 사용자 · 요청자 · 금액 · 사용처 · 사용내역 · 수량(선택, 원재료 발주 등) · 승인번호 · 카드 전표(이미지·PDF, 한 건에 5개)
@@ -131,13 +131,13 @@
     const by = {}; list.forEach((u) => { const k = catOf(u); (by[k] || (by[k] = { n: 0, sum: 0 })).n++; by[k].sum += u.amount; });
     return by;
   }
-  function summaryHtml(list) {
+  function summaryHtml(list, side) { // side: 달 보기 — 그래프 옆(왼쪽)에 세로로 쌓는 모양
     const total = list.reduce((s, u) => s + u.amount, 0), by = catSums(list), noCat = by[''] ? by[''].n : 0;
     const noFile = list.filter((u) => !(u.files || []).length).length, noUser = list.filter((u) => !u.user).length, noMer = list.filter((u) => !u.merchant).length, noAmt = list.filter((u) => !u.amount).length;
-    return `<div class="grid grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)_minmax(0,1.6fr)] gap-3">
-      ${tile('총 사용액', big(won(total), '원', true), 'border-emerald-200 bg-emerald-50/50')}
+    return `<div class="grid grid-cols-2 ${side ? 'content-start' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)_minmax(0,1.6fr)]'} gap-3">
+      ${tile('총 사용액', big(won(total), '원', true), `border-emerald-200 bg-emerald-50/50 ${side ? 'col-span-2' : ''}`)}
       ${tile('건수', big(list.length, '건'))}
-      ${tile('확인할 것', `<div class="flex flex-wrap gap-1.5">${noFile || noUser || noMer || noAmt || noCat ? `${noFile ? chip('warn', `전표 없음 ${noFile}건`) : ''}${noUser ? chip('bad', `사용자 없음 ${noUser}건`) : ''}${noMer ? chip('bad', `사용처 없음 ${noMer}건`) : ''}${noAmt ? chip('bad', `금액 없음 ${noAmt}건`) : ''}${noCat ? chip('warn', `분류 없음 ${noCat}건`) : ''}` : chip('ok', '없음')}</div>`, 'col-span-2 lg:col-span-1')}
+      ${tile('확인할 것', `<div class="flex flex-wrap gap-1.5">${noFile || noUser || noMer || noAmt || noCat ? `${noFile ? chip('warn', `전표 없음 ${noFile}건`) : ''}${noUser ? chip('bad', `사용자 없음 ${noUser}건`) : ''}${noMer ? chip('bad', `사용처 없음 ${noMer}건`) : ''}${noAmt ? chip('bad', `금액 없음 ${noAmt}건`) : ''}${noCat ? chip('warn', `분류 없음 ${noCat}건`) : ''}` : chip('ok', '없음')}</div>`, side ? '' : 'col-span-2 lg:col-span-1')}
     </div>`;
   }
   // 분류별 금액: 가로 막대(금액 큰 순, 0건은 아래에 흐리게). 건수·금액·비중을 글자로도 적어 색만으로 구분하지 않음
@@ -218,9 +218,8 @@
             ${canExport() ? `<button type="button" onclick="CorpCard.exportPreview()" class="${BTN_XLS}"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>엑셀 내려받기</button>` : ''}
             ${ro ? '' : `<button type="button" onclick="CorpCard.newAt()" class="${BTN_DARK}"><i data-lucide="plus" class="w-3.5 h-3.5"></i>새 내역 작성</button>`}
           </div>
-          ${summaryHtml(list)}
-          ${K.all ? `<div class="grid grid-cols-1 xl:grid-cols-2 gap-3">${catChartHtml(list)}${monthChartHtml(list)}</div>${monthTableHtml(list)}<div class="text-xs text-stone-500">월별 막대나 표의 줄을 누르면 그 달의 달력으로 갑니다.</div>`
-            : `${catChartHtml(list)}
+          ${K.all ? `${summaryHtml(list)}<div class="grid grid-cols-1 xl:grid-cols-2 gap-3">${catChartHtml(list)}${monthChartHtml(list)}</div>${monthTableHtml(list)}<div class="text-xs text-stone-500">월별 막대나 표의 줄을 누르면 그 달의 달력으로 갑니다.</div>`
+            : `<div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] gap-3">${summaryHtml(list, true)}${catChartHtml(list)}</div>
           <div class="overflow-x-auto"><div class="min-w-[760px] rounded-2xl border border-stone-200 overflow-hidden bg-white"><div class="grid grid-cols-7 bg-stone-100 border-b border-stone-200">${WD.map((w, i) => `<div class="py-2 text-center text-xs font-extrabold ${i === 0 ? 'text-rose-600' : i === 6 ? 'text-blue-600' : 'text-stone-600'}">${w}</div>`).join('')}</div>${range().weeks.map(weekHtml).join('')}</div></div>
           <div class="text-xs text-stone-500">${ro ? '막대나 아래 표의 줄을 누르면 내용과 카드 전표를 봅니다.' : '날짜를 누르면 그날 카드 사용 내역을 추가할 수 있습니다.'}</div>`}
         </div>
