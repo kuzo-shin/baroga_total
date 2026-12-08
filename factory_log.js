@@ -1,4 +1,4 @@
-// [VERSION: factory_log.js v1.9 - 2026-12-08 사진과 함께 PDF(견적서 등)도 첨부 — PDF는 줄이지 않고 그대로 올리고 누르면 새 창에서 엶 / factory_log.js v1.8 - 2026-12-03 안내 문구 '[DB 저장]을 눌러야 저장됩니다'로 통일 / factory_log.js v1.7 - 2026-11-27 작성·수정한 사람을 이름으로 표시 / v1.6 - 2026-11-27 위 카드를 반으로: 왼쪽 미완료 일감(노랑), 오른쪽 완료된 일감(초록, 보고 있는 달력 기간) / v1.5 - 2026-11-27 달력 토·일 열을 좁게, 월~금을 넓게 / v1.4 - 2026-11-27 이름 바꿈(미완료 일감·완료된 일감·미완료 일감 체크리스트) · 미완료 일감 체크리스트를 달력 위로 / v1.3 - 2026-11-27 담당자는 직접 입력만, 일지 창 키움(일어난 일·사후 대처 칸 크게), 달력 막대 앞 색 띠 없앰 / v1.2 - 2026-11-27 접속 코드 대신 로그인(Cloudflare Access) · 새 주소에서만 동작 · 작성자/수정자 표시 / v1.1 - 2026-11-27 서버 기본 주소를 실제 만든 Worker(baroga-total)로 / v1.0 - 2026-11-27 신규: 공장 일지(달력 · 일어난 일/사후 대처 · 담당자 · 체크리스트 · 사진), DB는 Cloudflare(D1 + R2)]
+// [VERSION: factory_log.js v1.10 - 2026-12-08 달력을 위로, 미완료·완료된 일감 카드를 달력 아래로(완료가 쌓여도 달력이 밀리지 않게) / factory_log.js v1.9 - 2026-12-08 사진과 함께 PDF(견적서 등)도 첨부 — PDF는 줄이지 않고 그대로 올리고 누르면 새 창에서 엶 / factory_log.js v1.8 - 2026-12-03 안내 문구 '[DB 저장]을 눌러야 저장됩니다'로 통일 / factory_log.js v1.7 - 2026-11-27 작성·수정한 사람을 이름으로 표시 / v1.6 - 2026-11-27 위 카드를 반으로: 왼쪽 미완료 일감(노랑), 오른쪽 완료된 일감(초록, 보고 있는 달력 기간) / v1.5 - 2026-11-27 달력 토·일 열을 좁게, 월~금을 넓게 / v1.4 - 2026-11-27 이름 바꿈(미완료 일감·완료된 일감·미완료 일감 체크리스트) · 미완료 일감 체크리스트를 달력 위로 / v1.3 - 2026-11-27 담당자는 직접 입력만, 일지 창 키움(일어난 일·사후 대처 칸 크게), 달력 막대 앞 색 띠 없앰 / v1.2 - 2026-11-27 접속 코드 대신 로그인(Cloudflare Access) · 새 주소에서만 동작 · 작성자/수정자 표시 / v1.1 - 2026-11-27 서버 기본 주소를 실제 만든 Worker(baroga-total)로 / v1.0 - 2026-11-27 신규: 공장 일지(달력 · 일어난 일/사후 대처 · 담당자 · 체크리스트 · 사진), DB는 Cloudflare(D1 + R2)]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 공장 일지 (factory_log.js)
 //  - 생산과 상관없이 공장에서 있었던 일(기계 고장·수리, 누수 등)을 달력에 기록
@@ -149,16 +149,6 @@
       </div></div>
       <div class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 flex flex-col gap-3">
         ${guide}
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          <div class="bg-white rounded-2xl border border-amber-200 shadow-xs p-4">
-            <div class="flex items-center gap-2 mb-2.5"><h3 class="text-base font-extrabold text-amber-900">미완료 일감 체크리스트 <span class="text-xs font-bold text-stone-500">(${openLogs.length}건 · 날짜와 상관없이 모두)</span></h3></div>
-            ${loaded ? openListHtml() : '<div class="py-5 text-center text-sm text-stone-400">불러온 뒤에 보입니다.</div>'}
-          </div>
-          <div class="bg-white rounded-2xl border border-emerald-200 shadow-xs p-4">
-            <div class="flex items-center gap-2 mb-2.5"><h3 class="text-base font-extrabold text-emerald-900">완료된 일감 <span class="text-xs font-bold text-stone-500">(${loaded ? doneLogs().length : 0}건 · 아래 달력 기간)</span></h3></div>
-            ${loaded ? doneListHtml(doneLogs()) : '<div class="py-5 text-center text-sm text-stone-400">불러온 뒤에 보입니다.</div>'}
-          </div>
-        </div>
         <div class="bg-white rounded-2xl border border-stone-200 shadow-xs p-4">
           <div class="flex flex-wrap items-center gap-2 mb-3">
             <button type="button" onclick="FactoryLog.move(-1)" title="이전 달" class="flex items-center justify-center w-9 h-9 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 cursor-pointer"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
@@ -170,6 +160,16 @@
           </div>
           ${calendarHtml()}
           <div class="mt-2 text-xs text-stone-500">날짜 칸을 누르면 그날 일지를 새로 쓰고, 막대를 누르면 내용을 보고 고칩니다.</div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="bg-white rounded-2xl border border-amber-200 shadow-xs p-4">
+            <div class="flex items-center gap-2 mb-2.5"><h3 class="text-base font-extrabold text-amber-900">미완료 일감 체크리스트 <span class="text-xs font-bold text-stone-500">(${openLogs.length}건 · 날짜와 상관없이 모두)</span></h3></div>
+            ${loaded ? openListHtml() : '<div class="py-5 text-center text-sm text-stone-400">불러온 뒤에 보입니다.</div>'}
+          </div>
+          <div class="bg-white rounded-2xl border border-emerald-200 shadow-xs p-4">
+            <div class="flex items-center gap-2 mb-2.5"><h3 class="text-base font-extrabold text-emerald-900">완료된 일감 <span class="text-xs font-bold text-stone-500">(${loaded ? doneLogs().length : 0}건 · 위 달력 기간)</span></h3></div>
+            ${loaded ? doneListHtml(doneLogs()) : '<div class="py-5 text-center text-sm text-stone-400">불러온 뒤에 보입니다.</div>'}
+          </div>
         </div>
       </div>
       <div id="flModal"></div><div id="flViewer"></div>`;
