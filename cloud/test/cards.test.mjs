@@ -61,7 +61,8 @@ r = await call('PUT', '/api/carduse', { date: '2026-11-05', amount: -5000, merch
 as = 'lee@example.com';
 r = await call('GET', '/api/carduse?from=2026-11-01&to=2026-11-30'); assert.ok(r.j.ok); assert.strictEqual(r.j.uses.length, 2); assert.strictEqual(r.j.cards.length, 2); assert.strictEqual(r.j.files, true);
 assert.deepStrictEqual([r.j.admin, r.j.level, r.j.email], [false, 'edit', 'lee@example.com']); assert.deepStrictEqual(r.j.names.slice().sort(), ['가과장', '생산팀']);
-r = await call('GET', '/api/carduse?from=2026-11-01&to=2027-03-01'); assert.strictEqual(r.status, 400);
+r = await call('GET', '/api/carduse?from=2026-01-01&to=2026-12-31'); assert.ok(r.j.ok, '한 해 전체'); assert.strictEqual(r.j.uses.length, 2);
+r = await call('GET', '/api/carduse?from=2026-01-01&to=2027-03-01'); assert.strictEqual(r.status, 400);
 
 // 고치기: 저장 번호가 다르면 409. 남이 쓴 것도 고칠 수 있지만 지우기는 쓴 사람·관리자만
 r = await call('PUT', '/api/carduse', { ...base, id: U.id, rev: 5 }); assert.strictEqual(r.status, 409);
@@ -123,6 +124,7 @@ for (const [m, p, b] of [['PUT', '/api/carduse', { date: '2026-11-06', amount: 1
 res = await raw('POST', `/api/carduse/${neg.id}/files?name=a.png`, png, 'image/png'); assert.strictEqual(res.status, 403);
 r = await call('POST', '/api/carduse/export', { ym: '2026-11', kind: 'xlsx', rows: 1, files: 0 }); assert.ok(r.j.ok);
 r = await call('POST', '/api/carduse/export', { ym: '2026-1', kind: 'xlsx' }); assert.strictEqual(r.status, 400);
+r = await call('POST', '/api/carduse/export', { ym: '2026', kind: 'xlsx', rows: 3, files: 0 }); assert.ok(r.j.ok, '한 해 전체 내려받기 기록');
 as = 'boss@example.com'; res = await raw('POST', `/api/carduse/${neg.id}/files?name=t.png`, png, 'image/png'); const tf = (await res.json()).file.id;
 as = 'tax@example.com'; res = await raw('GET', `/api/carduse/files/${tf}`); assert.strictEqual(res.status, 200); await res.arrayBuffer();
 res = await raw('DELETE', `/api/carduse/files/${tf}`); assert.strictEqual(res.status, 403);

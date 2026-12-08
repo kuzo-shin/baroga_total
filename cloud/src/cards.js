@@ -1,4 +1,4 @@
-// [VERSION: cloud/src/cards.js v1.3 - 2026-12-08 분류(사용 목적 7가지) — 저장·고치기, 관리자 한꺼번에 분류(/api/carduse/categorize) / v1.2 - 2026-12-07 수량 칸(qty, 선택 — 원재료 발주처럼 수량이 있는 구매용) / v1.1 - 2026-12-07 시트에서 가져올 때는 사용처·금액이 빈 줄도 빈 채로 받음(금액 빈칸 = 0). 화면에서 적을 때는 그대로 필수 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 (운영팀 ERP cards v1.1 과 같은 내용 — 달력 한 화면, 카드 전표 올리기, 시트에서 가져오기, 내려받기 기록)]
+// [VERSION: cloud/src/cards.js v1.4 - 2026-12-08 한 해 전체 보기(기간 한도를 두 달 → 한 해), 내려받기 기록에 해(YYYY)도 받음 / v1.3 - 2026-12-08 분류(사용 목적 7가지) — 저장·고치기, 관리자 한꺼번에 분류(/api/carduse/categorize) / v1.2 - 2026-12-07 수량 칸(qty, 선택 — 원재료 발주처럼 수량이 있는 구매용) / v1.1 - 2026-12-07 시트에서 가져올 때는 사용처·금액이 빈 줄도 빈 채로 받음(금액 빈칸 = 0). 화면에서 적을 때는 그대로 필수 / v1.0 - 2026-12-07 신규: 법인 카드 사용내역 (운영팀 ERP cards v1.1 과 같은 내용 — 달력 한 화면, 카드 전표 올리기, 시트에서 가져오기, 내려받기 기록)]
 // ============================================================================
 // 법인 카드 사용내역 — 운영팀 ERP(gontran_operations src/cards.js v1.1)를 바로가 ERP 서버 틀에 맞춰 옮김 (사용자 요청 2026-12-07)
 //  - 한 건(card_use) = 사용일자 · 카드 · 사용자 · 요청자 · 금액 · 사용처 · 사용내역 · 수량(선택) · 승인번호 · 카드 전표(이미지·PDF 여러 개)
@@ -90,7 +90,7 @@ export async function handleCards({ path, method, url, request, env, email }) {
   if (path === '/api/carduse' && method === 'GET') {
     const from = url.searchParams.get('from'), to = url.searchParams.get('to');
     if (!isDate(from || '') || !isDate(to || '') || from > to) throw fail(400, '기간(from, to)이 올바르지 않습니다');
-    if (dayDiff(from, to) > 62) throw fail(400, '한 번에 두 달까지만 볼 수 있습니다');
+    if (dayDiff(from, to) > 372) throw fail(400, '한 번에 한 해까지만 볼 수 있습니다');
     const [u, f, c, n] = await DB.batch([
       DB.prepare('SELECT * FROM card_use WHERE use_date >= ? AND use_date <= ? ORDER BY use_date, id').bind(from, to),
       DB.prepare('SELECT f.id, f.use_id, f.name, f.type, f.size FROM card_use_files f JOIN card_use u ON u.id = f.use_id WHERE u.use_date >= ? AND u.use_date <= ? ORDER BY f.created_at, f.id').bind(from, to),
@@ -230,7 +230,7 @@ export async function handleCards({ path, method, url, request, env, email }) {
   if (path === '/api/carduse/export' && method === 'POST') {
     if (!isAdmin && !viewOnly) throw fail(403, '내려받기는 관리자와 조회 전용 계정만 할 수 있습니다');
     const b = await readBody(request);
-    const ym = str(b.ym, 7); if (!/^\d{4}-\d{2}$/.test(ym)) throw fail(400, '달(ym)이 올바르지 않습니다');
+    const ym = str(b.ym, 7); if (!/^\d{4}(-\d{2})?$/.test(ym)) throw fail(400, '기간(ym)이 올바르지 않습니다');
     await auditStmt(DB, nowKst(), email, 'carduse.export', `carduse|export|${ym}`, null, { ym, kind: b.kind === 'zip' ? 'zip' : 'xlsx', rows: Number(b.rows) || 0, files: Number(b.files) || 0 }).run();
     return { ok: true };
   }
