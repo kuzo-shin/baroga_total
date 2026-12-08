@@ -1,4 +1,4 @@
-// [VERSION: cloud/src/index.js v1.8 - 2026-12-07 법인 카드 표에 나중에 더한 칸(수량) 자동 추가 / v1.7 - 2026-12-07 법인 카드 사용내역(/api/carduse, /api/cards — cloud/src/cards.js) / v1.6 - 2026-11-27 /api/me 에 계정 이름(names) / v1.5 - 2026-11-27 저장 기록(/api/store/:메뉴/history · /changes) / v1.4 - 2026-11-27 계정별 메뉴 권한(/api/perms, /api/me 에 권한 포함, 공장 일지 저장·삭제는 수정 권한만) / v1.3 - 2026-11-27 메뉴 전환 표시(/api/store-active) / v1.2 - 2026-11-27 메뉴별 자료 보관소(/api/store)·구글 DB 원본 백업(/api/backup) 추가 / v1.1 - 2026-11-27 접속 코드 대신 Cloudflare Access 로그인(허용한 구글 계정) · 작성자/수정자 기록 · 화면 파일도 이 서버에서 제공 / v1.0 - 2026-11-27 신규: 공장 일지 API (D1 + R2)]
+// [VERSION: cloud/src/index.js v1.9 - 2026-12-08 공장 일지: 사진과 함께 PDF(견적서 등)도 올림 / v1.8 - 2026-12-07 법인 카드 표에 나중에 더한 칸(수량) 자동 추가 / v1.7 - 2026-12-07 법인 카드 사용내역(/api/carduse, /api/cards — cloud/src/cards.js) / v1.6 - 2026-11-27 /api/me 에 계정 이름(names) / v1.5 - 2026-11-27 저장 기록(/api/store/:메뉴/history · /changes) / v1.4 - 2026-11-27 계정별 메뉴 권한(/api/perms, /api/me 에 권한 포함, 공장 일지 저장·삭제는 수정 권한만) / v1.3 - 2026-11-27 메뉴 전환 표시(/api/store-active) / v1.2 - 2026-11-27 메뉴별 자료 보관소(/api/store)·구글 DB 원본 백업(/api/backup) 추가 / v1.1 - 2026-11-27 접속 코드 대신 Cloudflare Access 로그인(허용한 구글 계정) · 작성자/수정자 기록 · 화면 파일도 이 서버에서 제공 / v1.0 - 2026-11-27 신규: 공장 일지 API (D1 + R2)]
 // ============================================================================
 // 바로가 공장 ERP — Cloudflare Worker (DB: D1, 사진: R2, 화면: assets)
 //  - 화면 파일(index.html·*.js)과 /api/* 를 같은 주소에서 제공
@@ -14,7 +14,7 @@
 //   GET    /api/factory-log?from=YYYY-MM-DD&to=YYYY-MM-DD   그 기간에 걸친 일지 + 체크리스트가 남은 일지(기간 무관)
 //   PUT    /api/factory-log                                   일지 한 건 새로 만들기·고치기 (고칠 때는 id·rev 필요)
 //   DELETE /api/factory-log/:id                               일지 한 건과 그 사진 삭제
-//   POST   /api/factory-log/:id/photos?name=파일이름          사진 한 장 올리기 (본문 = 사진 파일)
+//   POST   /api/factory-log/:id/photos?name=파일이름          사진·PDF 한 개 올리기 (본문 = 파일)
 //   GET    /api/photos/:id                                    사진 내려받기
 //   DELETE /api/photos/:id                                    사진 한 장 삭제
 //  법인 카드 사용내역: /api/carduse, /api/cards (cloud/src/cards.js)
@@ -35,8 +35,8 @@ const SCHEMA = [
     type TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL)`,
   'CREATE INDEX IF NOT EXISTS factory_log_photos_log ON factory_log_photos (log_id)',
 ];
-const LIMIT = { title: 100, text: 5000, assignees: 20, name: 30, checklist: 50, item: 200, photos: 20, photoBytes: 8 * 1024 * 1024, spanDays: 366 };
-const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const LIMIT = { title: 100, text: 5000, assignees: 20, name: 30, checklist: 50, item: 200, photos: 20, photoBytes: 8 * 1024 * 1024, pdfBytes: 10 * 1024 * 1024, spanDays: 366 };
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']; // PDF: 견적서 등 (사용자 요청 2026-12-08)
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 let schemaReady = null; // 서버 인스턴스마다 한 번만 확인
 
@@ -138,12 +138,16 @@ async function addPhoto(env, request, url, logId) {
   const log = await env.DB.prepare('SELECT id FROM factory_log WHERE id = ?').bind(logId).first();
   if (!log) throw new HttpError(404, '이 일지를 찾을 수 없습니다.');
   const type = String(request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
-  if (!PHOTO_TYPES.includes(type)) throw bad('사진은 JPG·PNG·WEBP 만 올릴 수 있습니다.');
+  if (!PHOTO_TYPES.includes(type)) throw bad('사진(JPG·PNG·WEBP)이나 PDF 만 올릴 수 있습니다.');
+  const isPdf = type === 'application/pdf';
   const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM factory_log_photos WHERE log_id = ?').bind(logId).first();
-  if (n && n.n >= LIMIT.photos) throw bad(`사진은 일지 한 건에 ${LIMIT.photos}장까지 올릴 수 있습니다.`);
+  if (n && n.n >= LIMIT.photos) throw bad(`사진·PDF는 일지 한 건에 ${LIMIT.photos}개까지 올릴 수 있습니다.`);
   const buf = await request.arrayBuffer();
-  if (!buf.byteLength) throw bad('사진 파일이 비어 있습니다.');
-  if (buf.byteLength > LIMIT.photoBytes) throw new HttpError(413, '사진 한 장은 8MB까지 올릴 수 있습니다.');
+  if (!buf.byteLength) throw bad('파일이 비어 있습니다.');
+  if (isPdf) {
+    if (buf.byteLength > LIMIT.pdfBytes) throw new HttpError(413, 'PDF 한 개는 10MB까지 올릴 수 있습니다.');
+    if (String.fromCharCode(...new Uint8Array(buf.slice(0, 5))) !== '%PDF-') throw bad('PDF 파일이 아닙니다.');
+  } else if (buf.byteLength > LIMIT.photoBytes) throw new HttpError(413, '사진 한 장은 8MB까지 올릴 수 있습니다.');
   const id = crypto.randomUUID(), key = `factory-log/${logId}/${id}`, now = new Date().toISOString();
   const name = text(url.searchParams.get('name') || '', 120, '파일 이름');
   await env.PHOTOS.put(key, buf, { httpMetadata: { contentType: type } });
@@ -157,7 +161,7 @@ async function getPhoto(env, id) {
   if (!env.PHOTOS) throw new HttpError(503, '서버에 사진 저장소(R2)가 연결되지 않았습니다.');
   const obj = await env.PHOTOS.get(p.r2_key);
   if (!obj) throw new HttpError(404, '사진 파일이 저장소에 없습니다.');
-  return new Response(obj.body, { status: 200, headers: { 'Content-Type': p.type, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' } });
+  return new Response(obj.body, { status: 200, headers: { 'Content-Type': p.type, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' } });
 }
 async function deletePhoto(env, id) {
   const p = await env.DB.prepare('SELECT * FROM factory_log_photos WHERE id = ?').bind(id).first();

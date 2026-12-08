@@ -1,4 +1,4 @@
-// [VERSION: factory_log.js v1.8 - 2026-12-03 안내 문구 '[DB 저장]을 눌러야 저장됩니다'로 통일 / factory_log.js v1.7 - 2026-11-27 작성·수정한 사람을 이름으로 표시 / v1.6 - 2026-11-27 위 카드를 반으로: 왼쪽 미완료 일감(노랑), 오른쪽 완료된 일감(초록, 보고 있는 달력 기간) / v1.5 - 2026-11-27 달력 토·일 열을 좁게, 월~금을 넓게 / v1.4 - 2026-11-27 이름 바꿈(미완료 일감·완료된 일감·미완료 일감 체크리스트) · 미완료 일감 체크리스트를 달력 위로 / v1.3 - 2026-11-27 담당자는 직접 입력만, 일지 창 키움(일어난 일·사후 대처 칸 크게), 달력 막대 앞 색 띠 없앰 / v1.2 - 2026-11-27 접속 코드 대신 로그인(Cloudflare Access) · 새 주소에서만 동작 · 작성자/수정자 표시 / v1.1 - 2026-11-27 서버 기본 주소를 실제 만든 Worker(baroga-total)로 / v1.0 - 2026-11-27 신규: 공장 일지(달력 · 일어난 일/사후 대처 · 담당자 · 체크리스트 · 사진), DB는 Cloudflare(D1 + R2)]
+// [VERSION: factory_log.js v1.9 - 2026-12-08 사진과 함께 PDF(견적서 등)도 첨부 — PDF는 줄이지 않고 그대로 올리고 누르면 새 창에서 엶 / factory_log.js v1.8 - 2026-12-03 안내 문구 '[DB 저장]을 눌러야 저장됩니다'로 통일 / factory_log.js v1.7 - 2026-11-27 작성·수정한 사람을 이름으로 표시 / v1.6 - 2026-11-27 위 카드를 반으로: 왼쪽 미완료 일감(노랑), 오른쪽 완료된 일감(초록, 보고 있는 달력 기간) / v1.5 - 2026-11-27 달력 토·일 열을 좁게, 월~금을 넓게 / v1.4 - 2026-11-27 이름 바꿈(미완료 일감·완료된 일감·미완료 일감 체크리스트) · 미완료 일감 체크리스트를 달력 위로 / v1.3 - 2026-11-27 담당자는 직접 입력만, 일지 창 키움(일어난 일·사후 대처 칸 크게), 달력 막대 앞 색 띠 없앰 / v1.2 - 2026-11-27 접속 코드 대신 로그인(Cloudflare Access) · 새 주소에서만 동작 · 작성자/수정자 표시 / v1.1 - 2026-11-27 서버 기본 주소를 실제 만든 Worker(baroga-total)로 / v1.0 - 2026-11-27 신규: 공장 일지(달력 · 일어난 일/사후 대처 · 담당자 · 체크리스트 · 사진), DB는 Cloudflare(D1 + R2)]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 공장 일지 (factory_log.js)
 //  - 생산과 상관없이 공장에서 있었던 일(기계 고장·수리, 누수 등)을 달력에 기록
@@ -10,13 +10,15 @@
 //  - 로그인: Cloudflare Access(허용한 구글 계정). 화면과 서버가 같은 주소라 따로 코드를 보내지 않음
 //            옛 주소(github.io)에서는 로그인을 확인할 수 없어 이 메뉴가 동작하지 않고, 새 주소 안내만 보임
 //  - 사진은 올리기 전에 긴 변 2000px JPG로 줄임(촬영 위치 같은 사진 속 정보도 빠짐)
+//  - PDF(견적서 등)도 사진과 같은 자리에 첨부: 줄이지 않고 그대로(한 개 10MB까지), 누르면 새 창에서 엶. 사진·PDF 합쳐 한 건에 20개
 // ============================================================================
 (function () {
   'use strict';
   const CLOUD_SITE = 'https://baroga-total.kuzo0909.workers.dev'; // 새 주소 (로그인 필요)
   // 서버 주소: 새 주소에서 열었으면 같은 주소(''), 옛 주소(github.io)면 쓸 수 없음(null). 시험할 때만 window.BAROGA_CLOUD_API 로 지정
   const API_BASE = typeof window.BAROGA_CLOUD_API === 'string' ? window.BAROGA_CLOUD_API.replace(/\/+$/, '') : (/(^|\.)github\.io$/i.test(location.hostname) || location.protocol === 'file:' ? null : '');
-  const PHOTO_MAX = 20, PHOTO_EDGE = 2000, PHOTO_Q = 0.85;
+  const PHOTO_MAX = 20, PHOTO_EDGE = 2000, PHOTO_Q = 0.85, PDF_MAX = 10 * 1024 * 1024;
+  const isPdf = (p) => !!p && p.type === 'application/pdf';
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const toast = (m, t) => (typeof window.showToast === 'function' ? window.showToast(m, t) : alert(m));
   const nowHm = () => (typeof window.barogaNowHm === 'function' ? window.barogaNowHm() : new Date().toTimeString().slice(0, 5));
@@ -99,7 +101,7 @@
       const s = l.start < ws ? 0 : Math.round((dateOf(l.start) - dateOf(ws)) / 86400000), e = l.end > we ? 6 : Math.round((dateOf(l.end) - dateOf(ws)) / 86400000);
       let lane = lanes.findIndex((end) => end < s); if (lane < 0) { lane = lanes.length; lanes.push(e); } else lanes[lane] = e;
       const T = tone(l), n = (l.checklist || []).length, cl = l.start < ws, cr = l.end > we, ph = (l.photos || []).length;
-      return `<button type="button" onclick="FactoryLog.open('${esc(l.id)}')" title="${esc(l.title)}${l.start !== l.end ? ` (${md(l.start)}~${md(l.end)})` : ''}" style="grid-column:${s + 1} / span ${e - s + 1};grid-row:${lane + 2}" class="z-10 h-[22px] flex items-center gap-1.5 px-2 text-xs font-bold cursor-pointer min-w-0 text-left ${T.bar} ${cl ? 'ml-0' : 'ml-1 rounded-l-md'} ${cr ? 'mr-0' : 'mr-1 rounded-r-md'}"><span class="truncate">${esc(l.title)}</span>${n ? `<span class="ml-auto shrink-0 tabular-nums opacity-70">${n - openCount(l)}/${n}</span>` : ''}${ph ? `<i data-lucide="image" class="w-3 h-3 shrink-0 opacity-60 ${n ? '' : 'ml-auto'}"></i>` : ''}</button>`;
+      return `<button type="button" onclick="FactoryLog.open('${esc(l.id)}')" title="${esc(l.title)}${l.start !== l.end ? ` (${md(l.start)}~${md(l.end)})` : ''}" style="grid-column:${s + 1} / span ${e - s + 1};grid-row:${lane + 2}" class="z-10 h-[22px] flex items-center gap-1.5 px-2 text-xs font-bold cursor-pointer min-w-0 text-left ${T.bar} ${cl ? 'ml-0' : 'ml-1 rounded-l-md'} ${cr ? 'mr-0' : 'mr-1 rounded-r-md'}"><span class="truncate">${esc(l.title)}</span>${n ? `<span class="ml-auto shrink-0 tabular-nums opacity-70">${n - openCount(l)}/${n}</span>` : ''}${ph ? `<i data-lucide="${(l.photos || []).some(isPdf) ? 'paperclip' : 'image'}" class="w-3 h-3 shrink-0 opacity-60 ${n ? '' : 'ml-auto'}"></i>` : ''}</button>`;
     }).join('');
     const days = [0, 1, 2, 3, 4, 5, 6].map((i) => {
       const d = addDays(ws, i), out = Number(d.slice(5, 7)) !== monthNo, isT = d === t, col = i === 6 ? 'text-rose-600' : i === 5 ? 'text-blue-600' : 'text-stone-700';
@@ -201,19 +203,19 @@
       <div class="mt-1.5 flex items-center gap-1.5"><input id="flItemIn" type="text" maxlength="200" placeholder="이 일 때문에 해야 할 일 (예: 예비 벨트 주문)" onkeydown="if(event.key==='Enter'){event.preventDefault();FactoryLog.addItem(this.value);}" class="flex-1 min-w-0 border border-stone-300 rounded-lg px-2.5 h-8 text-xs"><button type="button" onclick="FactoryLog.addItem(document.getElementById('flItemIn').value)" class="${BTN} !h-8">추가</button></div>`;
   }
   function photosHtml() {
-    const tile = (src, pid, tmp, name) => `<div class="relative w-24 h-24 rounded-xl overflow-hidden border border-stone-200 bg-stone-100"><button type="button" onclick="FactoryLog.viewPhoto('${pid || ''}','${tmp || ''}')" title="${esc(name || '')} · 크게 보기" class="block w-full h-full cursor-zoom-in">${src ? `<img src="${esc(src)}" alt="" class="w-full h-full object-cover">` : `<span data-fl-ph="${esc(pid)}" class="flex w-full h-full items-center justify-center text-xs text-stone-400">불러오는 중</span>`}</button><button type="button" onclick="FactoryLog.removePhoto('${pid || ''}','${tmp || ''}')" title="사진 빼기" class="absolute top-1 right-1 w-6 h-6 inline-flex items-center justify-center rounded-full bg-stone-900/70 text-white text-sm hover:bg-rose-600 cursor-pointer">×</button>${tmp ? '<span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-amber-500 text-white text-xs font-bold">새 사진</span>' : ''}</div>`;
+    const tile = (src, pid, tmp, name, pdf) => `<div class="relative w-24 h-24 rounded-xl overflow-hidden border border-stone-200 bg-stone-100"><button type="button" onclick="FactoryLog.viewPhoto('${pid || ''}','${tmp || ''}')" title="${esc(name || '')} · ${pdf ? '새 창에서 열기' : '크게 보기'}" class="block w-full h-full ${pdf ? 'cursor-pointer' : 'cursor-zoom-in'}">${pdf ? `<span class="flex flex-col w-full h-full items-center justify-center gap-1 px-1 text-xs text-stone-600"><b class="px-1.5 py-0.5 rounded bg-rose-600 text-white">PDF</b><span class="w-full truncate text-center">${esc(String(name || '').slice(0, 18))}</span></span>` : src ? `<img src="${esc(src)}" alt="" class="w-full h-full object-cover">` : `<span data-fl-ph="${esc(pid)}" class="flex w-full h-full items-center justify-center text-xs text-stone-400">불러오는 중</span>`}</button><button type="button" onclick="FactoryLog.removePhoto('${pid || ''}','${tmp || ''}')" title="${pdf ? 'PDF 빼기' : '사진 빼기'}" class="absolute top-1 right-1 w-6 h-6 inline-flex items-center justify-center rounded-full bg-stone-900/70 text-white text-sm hover:bg-rose-600 cursor-pointer">×</button>${tmp ? '<span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-amber-500 text-white text-xs font-bold">새 파일</span>' : ''}</div>`;
     const kept = cur.photos.filter((p) => !delPhotos.includes(p.id));
     const count = kept.length + newPhotos.length;
-    return `<div class="flex flex-wrap gap-2">${kept.map((p) => tile(photoUrl.get(p.id) || '', p.id, '', p.name)).join('')}${newPhotos.map((p) => tile(p.url, '', p.tmp, p.name)).join('')}
-        ${count < PHOTO_MAX ? `<label class="w-24 h-24 rounded-xl border-2 border-dashed border-stone-300 hover:border-amber-500 hover:bg-amber-50 flex flex-col items-center justify-center gap-1 text-xs font-bold text-stone-500 cursor-pointer"><i data-lucide="camera" class="w-5 h-5"></i>사진 추가<input type="file" accept="image/*" multiple class="hidden" onchange="FactoryLog.pickPhotos(this)"></label>` : ''}</div>
-      <div class="mt-1 text-xs text-stone-500">${count}/${PHOTO_MAX}장 · 올릴 때 긴 변 ${PHOTO_EDGE}px JPG로 줄입니다${delPhotos.length ? ` · <span class="text-rose-700 font-bold">${delPhotos.length}장은 [저장]을 누르면 지워집니다</span>` : ''}</div>`;
+    return `<div class="flex flex-wrap gap-2">${kept.map((p) => tile(photoUrl.get(p.id) || '', p.id, '', p.name, isPdf(p))).join('')}${newPhotos.map((p) => tile(p.url, '', p.tmp, p.name, isPdf(p))).join('')}
+        ${count < PHOTO_MAX ? `<label class="w-24 h-24 rounded-xl border-2 border-dashed border-stone-300 hover:border-amber-500 hover:bg-amber-50 flex flex-col items-center justify-center gap-1 text-xs font-bold text-stone-500 cursor-pointer"><i data-lucide="paperclip" class="w-5 h-5"></i>사진·PDF 추가<input type="file" accept="image/*,application/pdf" multiple class="hidden" onchange="FactoryLog.pickPhotos(this)"></label>` : ''}</div>
+      <div class="mt-1 text-xs text-stone-500">${count}/${PHOTO_MAX}개 · 사진은 올릴 때 긴 변 ${PHOTO_EDGE}px JPG로 줄이고, PDF는 그대로 올립니다(한 개 10MB까지)${delPhotos.length ? ` · <span class="text-rose-700 font-bold">${delPhotos.length}개는 [저장]을 누르면 지워집니다</span>` : ''}</div>`;
   }
   const part = (id, html) => { const el = document.getElementById(id); if (el) { el.innerHTML = html; if (window.lucide) { try { lucide.createIcons(); } catch (e) {} } } paintSave(); };
   function paintSave() { const b = document.getElementById('flSaveBtn'); if (!b) return; const d = isDirty(); b.textContent = busy ? '저장 중...' : '저장'; b.disabled = busy; b.className = `flex items-center justify-center px-5 h-10 rounded-xl text-sm font-extrabold text-white transition whitespace-nowrap ${busy ? 'bg-stone-400 cursor-wait' : d ? 'bg-emerald-600 hover:bg-emerald-700 cursor-pointer baroga-unsaved' : 'bg-emerald-600 hover:bg-emerald-700 cursor-pointer'}`; const s = document.getElementById('flDirty'); if (s) s.textContent = busy ? '' : d ? '저장 안 됨' : cur && cur.id ? '저장됨' : ''; }
   function loadThumbs() {
     if (!cur) return;
     cur.photos.forEach((p) => {
-      if (photoUrl.has(p.id) || delPhotos.includes(p.id)) return;
+      if (isPdf(p) || photoUrl.has(p.id) || delPhotos.includes(p.id)) return; // PDF는 미리 받지 않고 누를 때 받음
       photoUrl.set(p.id, ''); // 내려받는 중 표시(중복 요청 방지)
       api('GET', '/api/photos/' + p.id, { asBlob: true, timeout: 60000 }).then((b) => { photoUrl.set(p.id, URL.createObjectURL(b)); if (cur) part('flPhotos', photosHtml()); })
         .catch(() => { photoUrl.delete(p.id); document.querySelectorAll(`[data-fl-ph="${p.id}"]`).forEach((e) => { e.textContent = '불러오기 실패'; }); });
@@ -237,7 +239,7 @@
             <div><label class="${LABEL}" for="flAction">사후 대처</label><textarea id="flAction" rows="16" maxlength="5000" oninput="FactoryLog.set('action', this.value)" placeholder="어떻게 조치했는지, 비용·업체, 재발 방지" class="${INPUT} resize-y leading-relaxed min-h-[320px]">${esc(cur.action)}</textarea></div>
           </div>
           <div><span class="${LABEL}">체크리스트 <span class="font-semibold text-stone-400">이 일로 생긴 할 일 · 나중에 다 했는지 확인</span></span><div id="flChecklist">${checklistHtml()}</div></div>
-          <div><span class="${LABEL}">사진</span><div id="flPhotos">${photosHtml()}</div></div>
+          <div><span class="${LABEL}">사진 · PDF</span><div id="flPhotos">${photosHtml()}</div></div>
         </div>
         <div class="px-5 py-3 border-t border-stone-200 flex flex-wrap items-center gap-2">
           ${isNew ? '' : `<button type="button" onclick="FactoryLog.remove()" class="flex items-center gap-1.5 px-3 h-10 rounded-xl text-xs font-bold bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i>이 일지 삭제</button>`}
@@ -270,16 +272,29 @@
   async function pickPhotos(input) {
     const files = Array.from(input.files || []); input.value = ''; if (!cur || !files.length) return;
     let room = PHOTO_MAX - (cur.photos.filter((p) => !delPhotos.includes(p.id)).length + newPhotos.length), failed = 0, skipped = 0;
+    let big = 0;
     for (const f of files) {
       if (room <= 0) { skipped++; continue; }
-      try { const blob = await shrink(f); newPhotos.push({ tmp: uid(), blob, url: URL.createObjectURL(blob), name: String(f.name || '').replace(/\.[^.]+$/, '') + '.jpg' }); room--; } catch (e) { failed++; }
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '')) { // PDF는 줄이지 않고 그대로
+        if (f.size > PDF_MAX) { big++; continue; }
+        newPhotos.push({ tmp: uid(), blob: f, type: 'application/pdf', url: URL.createObjectURL(f), name: String(f.name || 'file.pdf') }); room--; continue;
+      }
+      try { const blob = await shrink(f); newPhotos.push({ tmp: uid(), blob, type: 'image/jpeg', url: URL.createObjectURL(blob), name: String(f.name || '').replace(/\.[^.]+$/, '') + '.jpg' }); room--; } catch (e) { failed++; }
     }
-    if (failed) toast(`사진 ${failed}장은 열 수 없어 넣지 못했습니다. (아이폰 HEIC 원본은 JPG로 바꿔 주세요)`, 'error');
-    if (skipped) toast(`사진은 일지 한 건에 ${PHOTO_MAX}장까지입니다. ${skipped}장은 넣지 않았습니다.`, 'error');
+    if (big) toast(`PDF ${big}개는 10MB를 넘어 넣지 못했습니다.`, 'error');
+    if (failed) toast(`${failed}개는 열 수 없어 넣지 못했습니다. (사진과 PDF만 됩니다. 아이폰 HEIC 원본은 JPG로 바꿔 주세요)`, 'error');
+    if (skipped) toast(`사진·PDF는 일지 한 건에 ${PHOTO_MAX}개까지입니다. ${skipped}개는 넣지 않았습니다.`, 'error');
     part('flPhotos', photosHtml());
   }
-  function viewPhoto(pid, tmp) {
-    const src = tmp ? (newPhotos.find((p) => p.tmp === tmp) || {}).url : photoUrl.get(pid); if (!src) return;
+  async function viewPhoto(pid, tmp) {
+    const item = tmp ? newPhotos.find((p) => p.tmp === tmp) : cur && cur.photos.find((p) => p.id === pid);
+    if (isPdf(item)) { // PDF는 새 창(탭)에서 엶. 창은 누르는 순간 먼저 열어 둬야 브라우저가 막지 않음
+      const w = window.open('', '_blank');
+      try { let u = tmp ? item.url : photoUrl.get(pid); if (!u) { u = URL.createObjectURL(await api('GET', '/api/photos/' + pid, { asBlob: true, timeout: 60000 })); photoUrl.set(pid, u); } if (w) w.location = u; else toast('새 창이 막혀 있습니다. 브라우저의 팝업 차단을 풀어 주세요.', 'error'); }
+      catch (e) { if (w) w.close(); toast('PDF를 불러오지 못했습니다.', 'error'); }
+      return;
+    }
+    const src = tmp ? (item || {}).url : photoUrl.get(pid); if (!src) return;
     const v = document.getElementById('flViewer'); if (!v) return;
     v.innerHTML = `<div class="fixed inset-0 bg-stone-950/85 z-[70] flex items-center justify-center p-4 cursor-zoom-out" onclick="document.getElementById('flViewer').innerHTML=''"><img src="${esc(src)}" alt="" class="max-w-full max-h-full rounded-lg shadow-2xl"><button type="button" title="닫기" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 text-white text-2xl hover:bg-white/30 cursor-pointer">×</button></div>`;
   }
@@ -297,8 +312,8 @@
       const L = j.log; cur.id = L.id; cur.rev = L.rev; cur.checklist = L.checklist.map((c) => Object.assign({}, c)); cur.assignees = L.assignees.slice();
       for (const pid of delPhotos.slice()) { try { await api('DELETE', '/api/photos/' + pid); delPhotos = delPhotos.filter((x) => x !== pid); cur.photos = cur.photos.filter((p) => p.id !== pid); } catch (e) { if (e.status === 404) { delPhotos = delPhotos.filter((x) => x !== pid); cur.photos = cur.photos.filter((p) => p.id !== pid); } else fails.push('사진 삭제: ' + e.message); } }
       for (const p of newPhotos.slice()) {
-        try { const r = await api('POST', `/api/factory-log/${cur.id}/photos?name=${encodeURIComponent(p.name)}`, { blob: p.blob, type: 'image/jpeg', timeout: 90000 }); photoUrl.set(r.photo.id, p.url); cur.photos.push(r.photo); newPhotos = newPhotos.filter((x) => x.tmp !== p.tmp); }
-        catch (e) { fails.push('사진 올리기: ' + e.message); }
+        try { const r = await api('POST', `/api/factory-log/${cur.id}/photos?name=${encodeURIComponent(p.name)}`, { blob: p.blob, type: p.type || 'image/jpeg', timeout: 90000 }); photoUrl.set(r.photo.id, p.url); cur.photos.push(r.photo); newPhotos = newPhotos.filter((x) => x.tmp !== p.tmp); }
+        catch (e) { fails.push('파일 올리기: ' + e.message); }
       }
     } catch (e) {
       busy = false;
@@ -306,7 +321,7 @@
       paintSave(); return;
     }
     busy = false;
-    if (fails.length) { curSaved = ''; toast(`글은 저장했지만 사진 ${fails.length}건이 실패했습니다. [저장]을 다시 눌러 주세요. (${fails[0]})`, 'error'); renderEditor(); pull(false); return; }
+    if (fails.length) { curSaved = ''; toast(`글은 저장했지만 사진·PDF ${fails.length}건이 실패했습니다. [저장]을 다시 눌러 주세요. (${fails[0]})`, 'error'); renderEditor(); pull(false); return; }
     toast('공장 일지를 저장했습니다.', 'success');
     const savedStart = cur.start; close(true);
     if (savedStart.slice(0, 7) !== ym && !logsCover(savedStart)) ym = savedStart.slice(0, 7);
@@ -316,7 +331,7 @@
   async function remove() {
     if (!cur || !cur.id || busy) return;
     const n = cur.photos.length;
-    if (!confirm(`'${cur.title}' 일지를 지울까요?${n ? `\n사진 ${n}장도 함께 지워집니다.` : ''}\n지우면 되돌릴 수 없습니다.`)) return;
+    if (!confirm(`'${cur.title}' 일지를 지울까요?${n ? `\n사진·PDF ${n}개도 함께 지워집니다.` : ''}\n지우면 되돌릴 수 없습니다.`)) return;
     busy = true; paintSave();
     try { await api('DELETE', '/api/factory-log/' + cur.id); busy = false; toast('일지를 지웠습니다.', 'success'); close(true); pull(false); }
     catch (e) { busy = false; paintSave(); toast('삭제 실패: ' + e.message, 'error'); }
