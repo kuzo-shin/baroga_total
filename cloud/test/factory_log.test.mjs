@@ -65,7 +65,17 @@ r = await call('GET', '/api/factory-log?from=2026-11-01&to=2026-11-30'); assert.
 const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 r = await call('POST', `/api/factory-log/${A.id}/photos?name=${encodeURIComponent('벨트 사진.jpg')}`, undefined, { raw: jpg }); assert.ok(r.j.ok, JSON.stringify(r.j));
 const P1 = r.j.photo; assert.strictEqual(P1.size, 8); assert.strictEqual(P1.name, '벨트 사진.jpg'); assert.strictEqual(store.size, 1);
-r = await call('POST', `/api/factory-log/${A.id}/photos`, undefined, { raw: jpg, type: 'application/pdf' }); assert.strictEqual(r.status, 400);
+r = await call('POST', `/api/factory-log/${A.id}/photos`, undefined, { raw: jpg, type: 'application/pdf' }); assert.strictEqual(r.status, 400, 'PDF 머리글이 아니면 거부');
+// PDF(견적서 등): 올리기 → 내려받기(형식 그대로) → 삭제. 다른 형식은 거부, 10MB 넘으면 413
+{ const pdf = new TextEncoder().encode('%PDF-1.4 quote');
+  let p = await call('POST', `/api/factory-log/${A.id}/photos?name=a.txt`, undefined, { raw: pdf, type: 'text/plain' }); assert.strictEqual(p.status, 400);
+  const bigPdf = new Uint8Array(10 * 1024 * 1024 + 1); bigPdf.set(pdf);
+  p = await call('POST', `/api/factory-log/${A.id}/photos?name=big.pdf`, undefined, { raw: bigPdf, type: 'application/pdf' }); assert.strictEqual(p.status, 413);
+  p = await call('POST', `/api/factory-log/${A.id}/photos?name=${encodeURIComponent('견적서.pdf')}`, undefined, { raw: pdf, type: 'application/pdf' }); assert.ok(p.j.ok, JSON.stringify(p.j));
+  assert.deepStrictEqual([p.j.photo.name, p.j.photo.type, p.j.photo.size], ['견적서.pdf', 'application/pdf', pdf.length]); const pid = p.j.photo.id;
+  p = await call('GET', `/api/photos/${pid}`); assert.strictEqual(p.status, 200); assert.strictEqual(p.headers.get('Content-Type'), 'application/pdf'); assert.strictEqual(p.headers.get('Content-Disposition'), 'inline');
+  p = await call('GET', '/api/factory-log?from=2026-11-01&to=2026-11-30'); assert.ok(p.j.logs.find((l) => l.id === A.id).photos.some((x) => x.type === 'application/pdf'), '목록에 PDF 형식이 옴');
+  p = await call('DELETE', `/api/photos/${pid}`); assert.ok(p.j.ok); }
 r = await call('POST', `/api/factory-log/${A.id}/photos`, undefined, { raw: new Uint8Array(8 * 1024 * 1024 + 1) }); assert.strictEqual(r.status, 413);
 r = await call('POST', '/api/factory-log/no-such/photos', undefined, { raw: jpg }); assert.strictEqual(r.status, 404);
 r = await call('GET', `/api/photos/${P1.id}`, undefined, { env: { DB, PHOTOS, ACCESS_TEAM_DOMAIN: 't.cloudflareaccess.com', ACCESS_AUD: 'x' } }); assert.strictEqual(r.status, 401, '사진도 로그인 필요');
