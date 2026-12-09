@@ -1,4 +1,4 @@
-// [VERSION: ms_stock.js v1.18 - 2026-12-10 제품 판매 현황: 엠즈 마진·바로가 이윤(추정) 요약 추가, 항목 설명(①~⑥) 추가 / ms_stock.js v1.17 - 2026-12-10 6. 제품 판매 현황 신설(엠즈에서 매장으로 나간 바로가 품목의 출고·반품·순 판매 금액을 월별·품목별·매장별로, 바로가 납품 금액 나란히, 공장 매장은 따로) / ms_stock.js v1.16 - 2026-11-29 발주 우선순위 회전일을 색 원형 테두리로(30일까지 빨강·60일까지 주황·90일까지 노랑·91일 이상 초록) / ms_stock.js v1.15 - 2026-11-27 새 주소에서는 DB 연결 버튼이 Cloudflare 저장 상태 안내 / ms_stock.js v1.14 - 2026-11-27 DB 요청을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.13 - 2026-11-26 생산일지 입력 창용 참고 자료 내보내기(planHints: 생산 추천·생산 금지 권장 상위) / v1.12 - 2026-11-26 대시보드·유통기한 임박에 '생산 금지 권장' 표(유통기한 안에 못 파는 수량 많은 순) / v1.11 - 2026-11-26 UI 통일: 최소 글자 12px · 버튼 색 · 팝업 배경 / v1.10 - 2026-11-24 운영 보고서: 표마다 상위 10줄 + [펼치기] · 칸 줄바꿈 없게 열 폭 조정 · 3(반품·폐기)과 4(요일 패턴) 순서 바꿈 / v1.9 - 2026-11-24 운영 보고서를 공장 관점으로(금액 대신 순출고 수량 · 생산 필요량 · 품목별 출고 추이와 수량 등급 · 요일 패턴 · 매입처 반품 · 폐기 위험), 가맹점 분석은 뺌 / v1.8 - 2026-11-24 5. 운영 보고서 신설(주간·월간: 생산 필요량 · 요일별 패턴 · 품목 등급 · 가맹점 이상 신호 · 폐기·반품 손실), 월별 발주 이력(hist) 누적 저장 · 5. 발주 추이와 6. 그래프 삭제 / v1.7 - 2026-11-24 그래프를 점선에서 실선(점을 선으로 이음)으로 / v1.6 - 2026-11-24 6. 그래프 탭 신설(품목 발주금액 TOP10의 일자별 발주 수량 · 가맹점 발주 총액의 일자별 변화) · 발주 추이 표 숫자 줄 맞춤 / v1.5 - 2026-11-24 [전체 품목 보기] 버튼에 색 · 발주 추이 위 합계에 (n품목)/(n점) 표기, 표 첫 줄은 '주차별 합계' · 가맹점 단위 곳→점 / v1.4 - 2026-11-24 발주 추이: 추이 그래프·칸 아래 막대 삭제(숫자 + ▲▼만) / v1.3 - 2026-11-24 발주 추이: 품목별·가맹점별 좌우 카드 · 맨 위 합계 줄 · N주차(실제 날짜 범위, 7일 미만 주 표시) · 줄마다 막대 그래프와 칸 아래 막대 / v1.2 - 2026-11-24 화면을 다른 메뉴와 같은 모양으로(상단 탭 바 + 오른쪽 DB 상태·새로고침, 버튼 모양 통일) · 기준 안내를 한 줄 요약 + [계산 기준] 펼침으로 묶음 · 구역 제목 키우고 설명은 괄호로 / v1.1 - 2026-11-24 바로가 품목만 보기([바로가 품목 설정]에서 고른 상품, 정하지 않은 상품은 추정 · 전체 보기 전환 가능) / v1.0 - 2026-11-24 신규: 엠즈 재고 대시보드(발주 우선순위 · 유통기한 임박 · 반품 현황 · 발주 추이). 자료는 엠즈 e플랫폼에서 읽어 전용 DB(구글 시트)에 저장한 것을 불러옴]
+// [VERSION: ms_stock.js v1.19 - 2026-12-10 제품 판매 현황: 요약을 같은 크기 여섯 칸으로 정렬, 항목 설명 기본 접힘, '추정' 표시 없앰(모두 바로가 품목), 납품 금액 연결을 수불부·출고 기록 상품까지 넓히고 1원 차이는 같은 단가로 봄 / ms_stock.js v1.18 - 2026-12-10 제품 판매 현황: 엠즈 마진·바로가 이윤(추정) 요약 추가, 항목 설명(①~⑥) 추가 / ms_stock.js v1.17 - 2026-12-10 6. 제품 판매 현황 신설(엠즈에서 매장으로 나간 바로가 품목의 출고·반품·순 판매 금액을 월별·품목별·매장별로, 바로가 납품 금액 나란히, 공장 매장은 따로) / ms_stock.js v1.16 - 2026-11-29 발주 우선순위 회전일을 색 원형 테두리로(30일까지 빨강·60일까지 주황·90일까지 노랑·91일 이상 초록) / ms_stock.js v1.15 - 2026-11-27 새 주소에서는 DB 연결 버튼이 Cloudflare 저장 상태 안내 / ms_stock.js v1.14 - 2026-11-27 DB 요청을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.13 - 2026-11-26 생산일지 입력 창용 참고 자료 내보내기(planHints: 생산 추천·생산 금지 권장 상위) / v1.12 - 2026-11-26 대시보드·유통기한 임박에 '생산 금지 권장' 표(유통기한 안에 못 파는 수량 많은 순) / v1.11 - 2026-11-26 UI 통일: 최소 글자 12px · 버튼 색 · 팝업 배경 / v1.10 - 2026-11-24 운영 보고서: 표마다 상위 10줄 + [펼치기] · 칸 줄바꿈 없게 열 폭 조정 · 3(반품·폐기)과 4(요일 패턴) 순서 바꿈 / v1.9 - 2026-11-24 운영 보고서를 공장 관점으로(금액 대신 순출고 수량 · 생산 필요량 · 품목별 출고 추이와 수량 등급 · 요일 패턴 · 매입처 반품 · 폐기 위험), 가맹점 분석은 뺌 / v1.8 - 2026-11-24 5. 운영 보고서 신설(주간·월간: 생산 필요량 · 요일별 패턴 · 품목 등급 · 가맹점 이상 신호 · 폐기·반품 손실), 월별 발주 이력(hist) 누적 저장 · 5. 발주 추이와 6. 그래프 삭제 / v1.7 - 2026-11-24 그래프를 점선에서 실선(점을 선으로 이음)으로 / v1.6 - 2026-11-24 6. 그래프 탭 신설(품목 발주금액 TOP10의 일자별 발주 수량 · 가맹점 발주 총액의 일자별 변화) · 발주 추이 표 숫자 줄 맞춤 / v1.5 - 2026-11-24 [전체 품목 보기] 버튼에 색 · 발주 추이 위 합계에 (n품목)/(n점) 표기, 표 첫 줄은 '주차별 합계' · 가맹점 단위 곳→점 / v1.4 - 2026-11-24 발주 추이: 추이 그래프·칸 아래 막대 삭제(숫자 + ▲▼만) / v1.3 - 2026-11-24 발주 추이: 품목별·가맹점별 좌우 카드 · 맨 위 합계 줄 · N주차(실제 날짜 범위, 7일 미만 주 표시) · 줄마다 막대 그래프와 칸 아래 막대 / v1.2 - 2026-11-24 화면을 다른 메뉴와 같은 모양으로(상단 탭 바 + 오른쪽 DB 상태·새로고침, 버튼 모양 통일) · 기준 안내를 한 줄 요약 + [계산 기준] 펼침으로 묶음 · 구역 제목 키우고 설명은 괄호로 / v1.1 - 2026-11-24 바로가 품목만 보기([바로가 품목 설정]에서 고른 상품, 정하지 않은 상품은 추정 · 전체 보기 전환 가능) / v1.0 - 2026-11-24 신규: 엠즈 재고 대시보드(발주 우선순위 · 유통기한 임박 · 반품 현황 · 발주 추이). 자료는 엠즈 e플랫폼에서 읽어 전용 DB(구글 시트)에 저장한 것을 불러옴]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 엠즈 재고 (ms_stock.js)
 //  - 엠즈 e플랫폼(재고관리·주문관리) 화면에서 읽은 자료를 통째로 DB에 넣고, 여기서 계산해 보여 줌
@@ -439,10 +439,10 @@
   // ---------- 6. 제품 판매 현황 (월별 발주 이력 hist 기반 · 항상 바로가 품목만) ----------
   //  엠즈에서 매장으로 나간 바로가 품목의 금액. 출고 = 판매 계열(취소·미출고는 음수라 빠짐), 반품 = 매출구분에 '반품', 그 밖(샘플·할인 등)은 합계에서 뺌
   //  엠즈 공급 금액 = 엠즈 주문대비 입고현황(판매처)에 찍힌 금액 그대로
-  //  바로가 납품 금액 = 수량 × 제품단가의 '엠즈 매입가(PK)'. 단가 이력이 없어서, 엠즈 단가가 지금 제품단가의 '엠즈 판매가(PK)'와 같은 줄만 계산(다르면 빈칸)
+  //  바로가 납품 금액 = 수량 × 제품단가의 '엠즈 매입가(PK)'. 단가 이력이 없어서, 엠즈 단가가 지금 제품단가의 '엠즈 판매가(PK)'와 같은 줄만 계산(1원 차이까지 같은 것으로 봄 · 다르면 빈칸)
   //  엠즈 마진 = 납품 금액을 계산한 줄끼리의 (엠즈 공급 금액 − 바로가 납품 금액). 바로가 이윤(추정) = 원가가 있는 품목끼리의 (납품 금액 − 수량 × 제품단가의 PK 총생산원가)
   //  '곤트란쉐리에 공장(바로가)' 매장은 합계에서 빼고 따로 보여 줌
-  let salGuide = true; // 항목 설명 펼침 여부(화면에서만 기억)
+  let salGuide = false; // 항목 설명 펼침 여부(화면에서만 기억)
   let salY = '', salM = null; // salM: '' = 연간 전체, '01'~'12'
   const salFactory = (name) => /공장/.test(String(name || '')) && /바로가/.test(String(name || ''));
   function salPriceMap(d) {
@@ -452,11 +452,17 @@
     const byCode = {}, sellBy = {};
     prods.forEach((p) => { const c = String((p && p.productCode) || '').trim(); if (c && !byCode[c]) byCode[c] = p; });
     rows.forEach((r) => { const n = String(r.productName || '').trim(); if (n && !(n in sellBy)) sellBy[n] = Number(r.msSellPricePk) || 0; });
-    d.stock.forEach((r) => {
-      const l = links[String(r[0])]; if (l === undefined || l === null || l === '') return;
+    // 엠즈 상품(코드·이름) ↔ ERP 품목코드 연결: 지금 재고 목록 + 수불부·유통기한에 나온 상품 + 제품 출고 기록의 상품. 연결은 코드 또는 이름으로 돼 있음
+    const pairs = d.stock.map((r) => [String(r[0]), r[1]]);
+    Object.keys(d.names || {}).forEach((c) => pairs.push([String(c), (d.names[c] || [])[0]]));
+    (feed.records || []).forEach((r) => (r.items || []).forEach((i) => pairs.push([String(i.code || ''), i.name])));
+    const linkOf = (c, n) => { const a = c ? links[c] : undefined; return a !== undefined && a !== null && a !== '' ? a : (n ? links[n] : undefined); };
+    pairs.forEach(([c, n]) => {
+      const key = normName(n); if (!key || out[key]) return;
+      const l = linkOf(c, n); if (l === undefined || l === null || l === '') return;
       const p = byCode[String(l).trim()]; if (!p) return;
       const sell = sellBy[String(p.productName || '').trim()] || 0, buy = Number(p.msBuyPricePk) || 0, cost = Number(p.pkTotalCost) > 0 ? Number(p.pkTotalCost) : null;
-      if (sell > 0 && buy > 0) out[normName(r[1])] = { sell, buy, cost };
+      if (sell > 0 && buy > 0) out[key] = { sell, buy, cost };
     });
     return { map: out, ready: prods.length > 0 };
   }
@@ -471,7 +477,7 @@
     const add = (o, r) => {
       if (!r.sale && !r.ret) { o.etc += r.amt; return; }
       o.n++; o.qty += r.qty; if (r.sale) o.out += r.amt; else { o.ret += r.amt; if (/매입처/.test(r.memo)) o.retFac += r.amt; }
-      const p = PM.map[r.nn]; if (p && r.qty && Math.abs(r.amt / r.qty - p.sell) < 1) { o.dlv += r.qty * p.buy; o.base += r.amt; if (p.cost !== null) { o.dlvC += r.qty * p.buy; o.cost += r.qty * p.cost; } }
+      const p = PM.map[r.nn]; if (p && r.qty && Math.abs(r.amt / r.qty - p.sell) < 1.5) { o.dlv += r.qty * p.buy; o.base += r.amt; if (p.cost !== null) { o.dlvC += r.qty * p.buy; o.cost += r.qty * p.cost; } }
     };
     const T = blank(), F = blank(), byM = {}, byItem = {}, byStore = {};
     all.forEach((r) => {
@@ -481,7 +487,7 @@
       if (salM && mm !== salM) return;
       if (fac) { add(F, r); return; }
       add(T, r);
-      const it = byItem[r.nn] || (byItem[r.nn] = Object.assign(blank(), { name: r.name, spec: r.spec, last: '', guess: !C.ownNames.has(r.nn), priced: !!PM.map[r.nn] }));
+      const it = byItem[r.nn] || (byItem[r.nn] = Object.assign(blank(), { name: r.name, spec: r.spec, last: '' }));
       add(it, r); if (r.date >= it.last) { it.last = r.date; it.name = r.name; it.spec = r.spec; }
       const st = byStore[r.sc] || (byStore[r.sc] = Object.assign(blank(), { name: r.sn, items: new Set() }));
       add(st, r); if (r.sale || r.ret) st.items.add(r.nn);
@@ -489,7 +495,7 @@
     const net = (o) => o.out + o.ret, used = (o) => o.n > 0 || o.etc !== 0;
     const items = Object.values(byItem).filter(used).sort((a, b) => net(b) - net(a)), stores = Object.values(byStore).filter(used).sort((a, b) => net(b) - net(a));
     const months = []; for (let m = 1; m <= 12; m++) { const mm = pad(m), h = data.hist[`${salY}-${mm}`]; months.push({ mm, has: !!h, to: h ? h.to : '', part: !!h && `${salY}-${mm}` === asYm, v: byM[mm] || blank() }); }
-    return { T, F, items, stores, months, years, net, PM, label: salM ? `${salY}년 ${Number(salM)}월` : `${salY}년 전체`, guessN: items.filter((x) => x.guess).length };
+    return { T, F, items, stores, months, years, net, PM, label: salM ? `${salY}년 ${Number(salM)}월` : `${salY}년 전체` };
   }
   function salesBody(C, sec) {
     const R = salesCalc(C);
@@ -500,29 +506,28 @@
     const head = `<div class="${card} !py-3 flex flex-wrap items-center gap-1.5">
         <select onchange="MsStock.setSales(this.value,'')" class="h-9 px-3 rounded-xl border border-stone-300 bg-white text-sm font-bold text-stone-800 cursor-pointer">${R.years.map((y) => `<option value="${y}" ${y === salY ? 'selected' : ''}>${y}년</option>`).join('')}</select>
         ${chip('', '연간 전체', !salM)}${R.months.map((m) => chip(m.mm, Number(m.mm) + '월', salM === m.mm, !m.has)).join('')}
-        <span class="ml-auto text-xs text-stone-500">바로가 품목만 · 금액은 엠즈 화면 금액 그대로</span>
+        <span class="ml-auto text-xs text-stone-500">바로가 품목만 · 매장 <b class="text-stone-700">${R.stores.length}점</b> · 품목 <b class="text-stone-700">${R.items.length}개</b>${T.etc ? ` · 합계에서 뺀 샘플·할인 등 ${won(T.etc)}` : ''}</span>
       </div>`;
     const k = (label, val, sub, cls) => `<div class="${card}"><div class="text-xs font-bold text-stone-500">${label}</div><div class="mt-1 text-xl font-extrabold tabular-nums ${cls || 'text-stone-900'}">${val}</div><div class="text-xs text-stone-500 mt-0.5">${sub}</div></div>`;
     const mg = T.base - T.dlv, mgRate = T.base ? mg / T.base * 100 : 0, pf = T.dlvC - T.cost, pfRate = T.dlvC ? pf / T.dlvC * 100 : 0, costCover = T.dlv ? T.dlvC / T.dlv * 100 : 0;
-    const part = (p) => (p < 99.5 ? ` · <b class="text-amber-700">${num(p, 0)}%만 계산</b>` : '');
-    const kpis = `<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        ${k('① 출고 금액', won(T.out), `${R.label} · 엠즈가 매장에 내보낸 금액`)}
-        ${k('② 반품 금액', won(T.ret), `출고 대비 ${T.out ? num(Math.abs(T.ret) / T.out * 100, 2) : '0'}% · 그중 매입처 반품 ${won(T.retFac)}`, T.ret < 0 ? 'text-rose-700' : '')}
-        ${k('③ 순 판매 금액', won(net(T)), `①에서 반품을 뺀 금액 · 순 수량 ${num(T.qty, 0)}`)}
-        ${k('매장 · 품목', `${R.stores.length}점 · ${R.items.length}개`, `합계에서 뺀 샘플·할인 등: ${won(T.etc)}`)}
-      </div>
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        ${k('④ 바로가 납품 금액', T.base ? won(T.dlv) : '-', T.base ? `순 수량 × 지금 엠즈 매입가${part(cover(T))}` : (R.PM.ready ? '지금 단가와 맞는 줄이 없어 계산하지 않음' : '제품단가를 불러온 뒤에 보입니다'), T.base && cover(T) < 99.5 ? 'text-amber-800' : '')}
-        ${k('⑤ 엠즈 마진 (추정)', T.base ? won(mg) : '-', T.base ? `④를 계산한 줄의 판매 금액 − ④ · 마진율 <b class="text-stone-800">${num(mgRate, 1)}%</b>` : '④가 없어 계산하지 않음')}
-        ${k('⑥ 바로가 이윤 (추정)', T.dlvC ? won(pf) : '-', T.dlvC ? `납품 금액 − 순 수량 × PK 총생산원가 · 이윤율 <b class="text-stone-800">${num(pfRate, 1)}%</b>${costCover < 99.5 ? ` · <b class="text-amber-700">④의 ${num(costCover, 0)}%만 계산</b>` : ''}` : '원가가 있는 품목이 없어 계산하지 않음', T.dlvC && pf < 0 ? 'text-rose-700' : '')}
-      </div>`;
+    // 요약: 한 카드 안에 같은 크기 여섯 칸(이름 · 금액 · 한 줄 설명). 일부만 계산된 칸은 이름 옆에 주황색 표시
+    const warn = (t, tip) => `<span class="ml-auto shrink-0 px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold whitespace-nowrap" title="${tip}">${t}</span>`;
+    const cell = (label, val, sub, o) => `<div class="p-4 border-b border-r border-stone-100 min-w-0" ${o && o.tip ? `title="${o.tip}"` : ''}><div class="flex items-center gap-1.5 h-6"><span class="text-xs font-bold text-stone-500 whitespace-nowrap">${label}</span>${(o && o.badge) || ''}</div><div class="mt-1 text-xl font-extrabold tabular-nums whitespace-nowrap ${(o && o.cls) || 'text-stone-900'}">${val}</div><div class="mt-0.5 text-xs text-stone-500 truncate">${sub}</div></div>`;
+    const kpis = `<div class="bg-white rounded-2xl border border-stone-200/90 shadow-xs overflow-hidden"><div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 -mr-px -mb-px">
+        ${cell('① 출고 금액', won(T.out), '엠즈 → 매장 · 반품 빼기 전', { tip: '엠즈가 매장에 내보낸 바로가 품목의 금액' })}
+        ${cell('② 반품 금액', won(T.ret), `출고 대비 ${T.out ? num(Math.abs(T.ret) / T.out * 100, 2) : '0'}%`, { cls: T.ret < 0 ? 'text-rose-700' : '', tip: `그중 매입처 반품 ${won(T.retFac)}` })}
+        ${cell('③ 순 판매 금액', won(net(T)), `① − 반품 · 순 수량 ${num(T.qty, 0)}`, { tip: '엠즈가 매장에 실제로 판 금액(엠즈의 매출)' })}
+        ${cell('④ 바로가 납품 금액', T.base ? won(T.dlv) : '-', T.base ? '바로가 → 엠즈 · 지금 엠즈 매입가' : (R.PM.ready ? '지금 단가와 맞는 줄 없음' : '제품단가를 불러온 뒤 표시'), { badge: T.base && cover(T) < 99.5 ? warn(`${num(cover(T), 0)}%만 계산`, '③ 가운데 납품 금액을 계산한 비중') : '', tip: '순 수량 × 제품단가 메뉴의 지금 엠즈 매입가(PK) · 바로가의 매출' })}
+        ${cell('⑤ 엠즈 마진 (추정)', T.base ? won(mg) : '-', T.base ? `마진율 <b class="text-stone-800">${num(mgRate, 1)}%</b> · ④ 계산한 줄 기준` : '④가 없어 계산하지 않음', { tip: '④를 계산한 줄의 (엠즈가 매장에 판 금액 − 바로가 납품 금액)' })}
+        ${cell('⑥ 바로가 이윤 (추정)', T.dlvC ? won(pf) : '-', T.dlvC ? `이윤율 <b class="text-stone-800">${num(pfRate, 1)}%</b> · 지금 총생산원가 기준` : '원가가 있는 품목 없음', { cls: T.dlvC && pf < 0 ? 'text-rose-700' : '', badge: T.dlvC && costCover < 99.5 ? warn(`④의 ${num(costCover, 0)}%만`, '납품 금액 가운데 원가가 있어 이윤을 계산한 비중') : '', tip: '납품 금액 − 순 수량 × 제품단가 메뉴의 지금 PK 총생산원가' })}
+      </div></div>`;
     const g = (t, d) => `<div class="flex gap-2 py-1 border-b border-stone-100 last:border-0"><b class="shrink-0 w-40 text-stone-800">${t}</b><span class="text-stone-600">${d}</span></div>`;
-    const guide = `<details class="${card} !py-3" ${salGuide ? 'open' : ''} ontoggle="MsStock.setSalesGuide(this.open)"><summary class="cursor-pointer text-sm font-extrabold text-stone-900 select-none">항목 설명 <span class="text-xs font-bold text-stone-500">— 금액마다 누가 누구에게 판 값인지 다릅니다 (눌러서 접기·펴기)</span></summary><div class="mt-2 text-xs leading-relaxed">
+    const guide = `<details class="${card} !py-3" ${salGuide ? 'open' : ''} ontoggle="MsStock.setSalesGuide(this.open)"><summary class="cursor-pointer text-sm font-extrabold text-stone-900 select-none">항목 설명 <span class="text-xs font-bold text-stone-500">— 금액마다 누가 누구에게 판 값인지 다릅니다 (눌러서 펴기·접기)</span></summary><div class="mt-2 text-xs leading-relaxed">
         ${g('① 출고 금액', '엠즈가 매장에 내보낸 바로가 품목의 금액입니다. <b>엠즈가 매장에 파는 값</b>이고, 반품을 빼기 전입니다.')}
         ${g('② 반품 금액', '매장에서 되돌아온 금액입니다(음수). 그중 비고에 \'매입처\'가 있는 것이 공장으로 돌아오는 매입처 반품입니다.')}
         ${g('③ 순 판매 금액', '①에서 반품(②)을 뺀 금액. 엠즈가 매장에 실제로 판 금액, 곧 <b>엠즈의 매출</b>입니다.')}
         ${g('④ 바로가 납품 금액', '같은 수량(반품 뺀 순 수량)을 <b>바로가가 엠즈에 넘긴 값</b>으로 계산한 금액, 곧 <b>바로가의 매출</b>입니다. 순 수량 × 제품단가 메뉴의 지금 \'엠즈 매입가(PK)\'.')}
-        ${g('주황색 %', '③ 가운데 ④를 계산할 수 있었던 비중입니다(마진율이 아닙니다). 지난 단가 이력이 없어서 엠즈 단가가 지금 \'엠즈 판매가(PK)\'와 같은 줄만 계산합니다. %가 붙어 있으면 ④가 실제보다 작으니 ③과 그대로 비교하면 안 됩니다. 2026년 4월 이전은 대부분 계산되지 않습니다.')}
+        ${g('주황색 %', '③ 가운데 ④를 계산할 수 있었던 비중입니다(마진율이 아닙니다). 지난 단가 이력이 없어서 엠즈 단가가 지금 \'엠즈 판매가(PK)\'와 같은 줄만 계산합니다. 제품단가에 없거나 엠즈 상품과 연결되지 않은 품목도 계산되지 않습니다. %가 붙어 있으면 ④가 실제보다 작으니 ③과 그대로 비교하면 안 됩니다. 2026년 4월 이전은 대부분 계산되지 않습니다.')}
         ${g('⑤ 엠즈 마진 (추정)', '④를 계산한 줄끼리만 비교한 (엠즈가 매장에 판 금액 − 바로가 납품 금액)입니다. <b>엠즈가 가져가는 유통 마진</b>이며 바로가의 이윤이 아닙니다. 마진율 = 마진 ÷ 그 줄들의 판매 금액.')}
         ${g('⑥ 바로가 이윤 (추정)', '(바로가 납품 금액 − 순 수량 × 제품단가 메뉴의 지금 \'PK 총생산원가\')입니다. 총생산원가 = 원재료 + 인건비 + 고정비. 원가가 다 입력된 품목만 계산하고, 지금 원가를 지난 기간에도 그대로 적용한 값이라 <b>대략의 추정</b>입니다. 이윤율 = 이윤 ÷ 그 품목들의 납품 금액.')}
         ${g('예시', '10PK 출고, 1PK 반품, 엠즈 판매가 10,000원, 엠즈 매입가 8,000원, 총생산원가 6,000원이면 → ① 100,000 · ② −10,000 · ③ 90,000 · ④ 72,000 · ⑤ 18,000(20%) · ⑥ 18,000(25%)')}
@@ -533,10 +538,10 @@
     const s1 = sec(`${salY}년 월별 판매 금액`, '공장 매장 제외 · 달을 누르면 그 달만 봅니다', repNowrap(tableWrap(`<th class="${th}">월</th><th class="${th} text-right" title="엠즈가 매장에 내보낸 금액(반품 빼기 전)">① 출고 금액</th><th class="${th} text-right" title="매장에서 되돌아온 금액">② 반품 금액</th><th class="${th} text-right" title="①에서 반품을 뺀 금액 · 엠즈의 매출">③ 순 판매 금액</th><th class="${th}"></th><th class="${th} text-right" title="순 수량 × 지금 엠즈 매입가 · 바로가의 매출. 주황색 %는 계산한 비중">④ 바로가 납품 금액</th>`, mRows + (mRows ? `<tr class="bg-stone-50 font-extrabold"><td class="${td}">합계</td><td class="${td} text-right tabular-nums">${won(Y.out)}</td><td class="${td} text-right tabular-nums ${neg(Y.ret)}">${won(Y.ret)}</td><td class="${td} text-right tabular-nums">${won(Y.out + Y.ret)}</td><td class="${td}"></td><td class="${td} text-right tabular-nums">${dlvCell(Y)}</td></tr>` : ''), '이 해의 이력이 없습니다.', 6)));
     const tot = net(T) || 1, share = (o) => `${num(net(o) / tot * 100, 1)}%`;
     const cI = repCut('salItem', R.items), cS = repCut('salStore', R.stores);
-    const s2 = sec('품목별 판매 금액', `${R.label} · 순 판매 금액 큰 순 · ${R.items.length}개`, repNowrap(tableWrap(`<th class="${th} w-8 text-right">#</th><th class="${th}">상품명</th><th class="${th}">규격</th><th class="${th} text-right">순 수량</th><th class="${th} text-right" title="엠즈가 매장에 내보낸 금액(반품 빼기 전)">① 출고 금액</th><th class="${th} text-right" title="매장에서 되돌아온 금액">② 반품 금액</th><th class="${th} text-right" title="①에서 반품을 뺀 금액 · 엠즈의 매출">③ 순 판매 금액</th><th class="${th} text-right">비중</th><th class="${th} text-right" title="순 수량 × 지금 엠즈 매입가 · 바로가의 매출. 주황색 %는 계산한 비중">④ 바로가 납품 금액</th>`, cI.rows.map((x, i) => `<tr><td class="${td} text-right text-xs text-stone-400 tabular-nums">${i + 1}</td><td class="${td} font-bold">${esc(x.name)}${x.guess ? ' <span class="text-xs font-bold text-amber-700" title="지금 엠즈 재고 목록에 없는 상품이라 이름의 \'생지\'로 바로가 품목이라고 추정">추정</span>' : ''}</td><td class="${td} text-xs text-stone-500">${esc(x.spec)}</td><td class="${td} text-right tabular-nums">${num(x.qty, 1)}</td><td class="${td} text-right tabular-nums">${won(x.out)}</td><td class="${td} text-right tabular-nums ${neg(x.ret)}">${x.ret ? won(x.ret) : '<span class="text-stone-300">-</span>'}</td><td class="${td} text-right tabular-nums font-extrabold">${won(net(x))}</td><td class="${td} text-right tabular-nums text-xs text-stone-500">${share(x)}</td><td class="${td} text-right tabular-nums">${dlvCell(x)}</td></tr>`).join(''), '이 기간에 나간 바로가 품목이 없습니다.', 9)) + cI.more);
+    const s2 = sec('품목별 판매 금액', `${R.label} · 순 판매 금액 큰 순 · ${R.items.length}개`, repNowrap(tableWrap(`<th class="${th} w-8 text-right">#</th><th class="${th}">상품명</th><th class="${th}">규격</th><th class="${th} text-right">순 수량</th><th class="${th} text-right" title="엠즈가 매장에 내보낸 금액(반품 빼기 전)">① 출고 금액</th><th class="${th} text-right" title="매장에서 되돌아온 금액">② 반품 금액</th><th class="${th} text-right" title="①에서 반품을 뺀 금액 · 엠즈의 매출">③ 순 판매 금액</th><th class="${th} text-right">비중</th><th class="${th} text-right" title="순 수량 × 지금 엠즈 매입가 · 바로가의 매출. 주황색 %는 계산한 비중">④ 바로가 납품 금액</th>`, cI.rows.map((x, i) => `<tr><td class="${td} text-right text-xs text-stone-400 tabular-nums">${i + 1}</td><td class="${td} font-bold">${esc(x.name)}</td><td class="${td} text-xs text-stone-500">${esc(x.spec)}</td><td class="${td} text-right tabular-nums">${num(x.qty, 1)}</td><td class="${td} text-right tabular-nums">${won(x.out)}</td><td class="${td} text-right tabular-nums ${neg(x.ret)}">${x.ret ? won(x.ret) : '<span class="text-stone-300">-</span>'}</td><td class="${td} text-right tabular-nums font-extrabold">${won(net(x))}</td><td class="${td} text-right tabular-nums text-xs text-stone-500">${share(x)}</td><td class="${td} text-right tabular-nums">${dlvCell(x)}</td></tr>`).join(''), '이 기간에 나간 바로가 품목이 없습니다.', 9)) + cI.more);
     const s3 = sec('매장별 판매 금액', `${R.label} · 순 판매 금액 큰 순 · ${R.stores.length}점`, repNowrap(tableWrap(`<th class="${th} w-8 text-right">#</th><th class="${th}">매장</th><th class="${th} text-right">품목 수</th><th class="${th} text-right" title="엠즈가 매장에 내보낸 금액(반품 빼기 전)">① 출고 금액</th><th class="${th} text-right" title="매장에서 되돌아온 금액">② 반품 금액</th><th class="${th} text-right" title="①에서 반품을 뺀 금액 · 엠즈의 매출">③ 순 판매 금액</th><th class="${th} text-right">비중</th><th class="${th} text-right" title="순 수량 × 지금 엠즈 매입가 · 바로가의 매출. 주황색 %는 계산한 비중">④ 바로가 납품 금액</th>`, cS.rows.map((x, i) => `<tr><td class="${td} text-right text-xs text-stone-400 tabular-nums">${i + 1}</td><td class="${td} font-bold">${esc(x.name)}</td><td class="${td} text-right tabular-nums">${x.items.size}</td><td class="${td} text-right tabular-nums">${won(x.out)}</td><td class="${td} text-right tabular-nums ${neg(x.ret)}">${x.ret ? won(x.ret) : '<span class="text-stone-300">-</span>'}</td><td class="${td} text-right tabular-nums font-extrabold">${won(net(x))}</td><td class="${td} text-right tabular-nums text-xs text-stone-500">${share(x)}</td><td class="${td} text-right tabular-nums">${dlvCell(x)}</td></tr>`).join(''), '이 기간에 나간 매장이 없습니다.', 8)) + cS.more);
     const fac = F.n || F.etc ? `<div class="${card} !py-3 text-sm text-stone-700"><b>공장 매장(곤트란쉐리에 공장(바로가))</b> <span class="text-xs text-stone-500">· 위 합계에서 뺌</span> — 출고 <b class="tabular-nums">${won(F.out)}</b> · 반품 <b class="tabular-nums ${neg(F.ret)}">${won(F.ret)}</b> · 순 <b class="tabular-nums">${won(net(F))}</b>${F.etc ? ` · 그 밖(샘플·할인 등) <span class="tabular-nums">${won(F.etc)}</span>` : ''}</div>` : '';
-    const note = `<div class="text-xs text-stone-500 leading-relaxed">자료: 엠즈 주문대비 입고현황(판매처) · 상품구분 판매처로고 · 전체 물류센터 · 이력이 있는 달만. <b>출고 금액</b>은 판매·추가판매에 취소·조정·미출고를 부호 그대로 더한 값, <b>반품 금액</b>은 매출구분에 '반품'이 들어간 줄입니다. 샘플출고·매출할인·오출고는 합계에서 뺐습니다. 금액은 엠즈 화면에 찍힌 금액 그대로이며(부가세 포함 여부는 엠즈 화면 기준), 엠즈가 매장에 공급한 금액입니다.<br><b>바로가 납품 금액</b>은 수량 × 제품단가 메뉴의 지금 '엠즈 매입가(PK)'입니다. 지난 단가 이력이 없어서, 엠즈 단가가 지금 '엠즈 판매가(PK)'와 같은 줄만 계산했고 나머지는 빈칸입니다. 옆의 주황색 %는 엠즈 공급 금액 가운데 계산한 비중입니다.${R.guessN ? `<br><b>추정</b> 표시 ${R.guessN}개는 지금 엠즈 재고 목록에 없는 상품이라 이름의 '생지'로 바로가 품목이라고 본 것입니다. 생지가 아닌 옛 바로가 상품은 빠져 있을 수 있습니다.` : ''}</div>`;
+    const note = `<div class="text-xs text-stone-500 leading-relaxed">자료: 엠즈 주문대비 입고현황(판매처) · 상품구분 판매처로고 · 전체 물류센터 · 이력이 있는 달만. <b>출고 금액</b>은 판매·추가판매에 취소·조정·미출고를 부호 그대로 더한 값, <b>반품 금액</b>은 매출구분에 '반품'이 들어간 줄입니다. 샘플출고·매출할인·오출고는 합계에서 뺐습니다. 금액은 엠즈 화면에 찍힌 금액 그대로이며(부가세 포함 여부는 엠즈 화면 기준), 엠즈가 매장에 공급한 금액입니다.<br><b>바로가 납품 금액</b>은 수량 × 제품단가 메뉴의 지금 '엠즈 매입가(PK)'입니다. 지난 단가 이력이 없어서, 엠즈 단가가 지금 '엠즈 판매가(PK)'와 같은 줄만 계산했고 나머지는 빈칸입니다. 옆의 주황색 %는 엠즈 공급 금액 가운데 계산한 비중입니다.<br>바로가 품목 = [바로가 품목 설정]에서 고른 상품 + 지금 엠즈 재고 목록에 없지만 이름에 '생지'가 들어간 상품(지난 상품 포함).</div>`;
     return head + kpis + guide + s1 + `<div class="grid grid-cols-1 gap-4">${s2}${s3}</div>` + fac + note;
   }
 
