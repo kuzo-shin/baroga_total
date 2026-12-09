@@ -506,7 +506,7 @@
         ${k('반품 금액', won(T.ret), `출고 대비 ${T.out ? num(Math.abs(T.ret) / T.out * 100, 2) : '0'}% · 그중 매입처 반품 ${won(T.retFac)}`, T.ret < 0 ? 'text-rose-700' : '')}
         ${k('순 판매 금액', won(net(T)), `출고 − 반품 · 수량 ${num(T.qty, 0)}`)}
         ${k('바로가 납품 금액', T.base ? won(T.dlv) : '-', T.base ? `수량 × 지금 엠즈 매입가 · 계산한 비중 ${num(cover(T), 0)}%` : (R.PM.ready ? '지금 단가와 맞는 줄이 없어 계산하지 않음' : '제품단가를 불러온 뒤에 보입니다'), T.base && cover(T) < 99.5 ? 'text-amber-800' : '')}
-        ${k('매장 · 품목', `${R.stores.length}점 · ${R.items.length}개`, `그 밖(샘플·할인 등) ${won(T.etc)}는 합계에서 뺌`)}
+        ${k('매장 · 품목', `${R.stores.length}점 · ${R.items.length}개`, `합계에서 뺀 샘플·할인 등: ${won(T.etc)}`)}
       </div>`;
     const maxM = Math.max(1, ...R.months.map((m) => Math.abs(net(m.v))));
     const mRows = R.months.filter((m) => m.has).map((m) => `<tr onclick="MsStock.setSales('${salY}','${m.mm}')" class="cursor-pointer hover:bg-stone-50 ${salM === m.mm ? 'bg-amber-50/70' : ''}"><td class="${td} font-bold whitespace-nowrap">${Number(m.mm)}월${m.part ? ` <span class="text-xs font-bold text-amber-700">진행 중 · ${esc(m.to.slice(5).replace('-', '/'))}까지</span>` : ''}</td><td class="${td} text-right tabular-nums">${won(m.v.out)}</td><td class="${td} text-right tabular-nums ${neg(m.v.ret)}">${won(m.v.ret)}</td><td class="${td} text-right tabular-nums font-extrabold">${won(net(m.v))}</td><td class="${td} w-[28%]"><div class="h-2.5 rounded-sm" style="width:${Math.max(0, net(m.v)) / maxM * 100}%;background:${salM === m.mm ? R_BAR_ON : R_BAR}"></div></td><td class="${td} text-right tabular-nums">${dlvCell(m.v)}</td></tr>`).join('');
