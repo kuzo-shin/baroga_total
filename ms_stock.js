@@ -1,4 +1,4 @@
-// [VERSION: ms_stock.js v1.16 - 2026-11-29 발주 우선순위 회전일을 색 원형 테두리로(30일까지 빨강·60일까지 주황·90일까지 노랑·91일 이상 초록) / ms_stock.js v1.15 - 2026-11-27 새 주소에서는 DB 연결 버튼이 Cloudflare 저장 상태 안내 / ms_stock.js v1.14 - 2026-11-27 DB 요청을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.13 - 2026-11-26 생산일지 입력 창용 참고 자료 내보내기(planHints: 생산 추천·생산 금지 권장 상위) / v1.12 - 2026-11-26 대시보드·유통기한 임박에 '생산 금지 권장' 표(유통기한 안에 못 파는 수량 많은 순) / v1.11 - 2026-11-26 UI 통일: 최소 글자 12px · 버튼 색 · 팝업 배경 / v1.10 - 2026-11-24 운영 보고서: 표마다 상위 10줄 + [펼치기] · 칸 줄바꿈 없게 열 폭 조정 · 3(반품·폐기)과 4(요일 패턴) 순서 바꿈 / v1.9 - 2026-11-24 운영 보고서를 공장 관점으로(금액 대신 순출고 수량 · 생산 필요량 · 품목별 출고 추이와 수량 등급 · 요일 패턴 · 매입처 반품 · 폐기 위험), 가맹점 분석은 뺌 / v1.8 - 2026-11-24 5. 운영 보고서 신설(주간·월간: 생산 필요량 · 요일별 패턴 · 품목 등급 · 가맹점 이상 신호 · 폐기·반품 손실), 월별 발주 이력(hist) 누적 저장 · 5. 발주 추이와 6. 그래프 삭제 / v1.7 - 2026-11-24 그래프를 점선에서 실선(점을 선으로 이음)으로 / v1.6 - 2026-11-24 6. 그래프 탭 신설(품목 발주금액 TOP10의 일자별 발주 수량 · 가맹점 발주 총액의 일자별 변화) · 발주 추이 표 숫자 줄 맞춤 / v1.5 - 2026-11-24 [전체 품목 보기] 버튼에 색 · 발주 추이 위 합계에 (n품목)/(n점) 표기, 표 첫 줄은 '주차별 합계' · 가맹점 단위 곳→점 / v1.4 - 2026-11-24 발주 추이: 추이 그래프·칸 아래 막대 삭제(숫자 + ▲▼만) / v1.3 - 2026-11-24 발주 추이: 품목별·가맹점별 좌우 카드 · 맨 위 합계 줄 · N주차(실제 날짜 범위, 7일 미만 주 표시) · 줄마다 막대 그래프와 칸 아래 막대 / v1.2 - 2026-11-24 화면을 다른 메뉴와 같은 모양으로(상단 탭 바 + 오른쪽 DB 상태·새로고침, 버튼 모양 통일) · 기준 안내를 한 줄 요약 + [계산 기준] 펼침으로 묶음 · 구역 제목 키우고 설명은 괄호로 / v1.1 - 2026-11-24 바로가 품목만 보기([바로가 품목 설정]에서 고른 상품, 정하지 않은 상품은 추정 · 전체 보기 전환 가능) / v1.0 - 2026-11-24 신규: 엠즈 재고 대시보드(발주 우선순위 · 유통기한 임박 · 반품 현황 · 발주 추이). 자료는 엠즈 e플랫폼에서 읽어 전용 DB(구글 시트)에 저장한 것을 불러옴]
+// [VERSION: ms_stock.js v1.17 - 2026-12-10 6. 제품 판매 현황 신설(엠즈에서 매장으로 나간 바로가 품목의 출고·반품·순 판매 금액을 월별·품목별·매장별로, 바로가 납품 금액 나란히, 공장 매장은 따로) / ms_stock.js v1.16 - 2026-11-29 발주 우선순위 회전일을 색 원형 테두리로(30일까지 빨강·60일까지 주황·90일까지 노랑·91일 이상 초록) / ms_stock.js v1.15 - 2026-11-27 새 주소에서는 DB 연결 버튼이 Cloudflare 저장 상태 안내 / ms_stock.js v1.14 - 2026-11-27 DB 요청을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.13 - 2026-11-26 생산일지 입력 창용 참고 자료 내보내기(planHints: 생산 추천·생산 금지 권장 상위) / v1.12 - 2026-11-26 대시보드·유통기한 임박에 '생산 금지 권장' 표(유통기한 안에 못 파는 수량 많은 순) / v1.11 - 2026-11-26 UI 통일: 최소 글자 12px · 버튼 색 · 팝업 배경 / v1.10 - 2026-11-24 운영 보고서: 표마다 상위 10줄 + [펼치기] · 칸 줄바꿈 없게 열 폭 조정 · 3(반품·폐기)과 4(요일 패턴) 순서 바꿈 / v1.9 - 2026-11-24 운영 보고서를 공장 관점으로(금액 대신 순출고 수량 · 생산 필요량 · 품목별 출고 추이와 수량 등급 · 요일 패턴 · 매입처 반품 · 폐기 위험), 가맹점 분석은 뺌 / v1.8 - 2026-11-24 5. 운영 보고서 신설(주간·월간: 생산 필요량 · 요일별 패턴 · 품목 등급 · 가맹점 이상 신호 · 폐기·반품 손실), 월별 발주 이력(hist) 누적 저장 · 5. 발주 추이와 6. 그래프 삭제 / v1.7 - 2026-11-24 그래프를 점선에서 실선(점을 선으로 이음)으로 / v1.6 - 2026-11-24 6. 그래프 탭 신설(품목 발주금액 TOP10의 일자별 발주 수량 · 가맹점 발주 총액의 일자별 변화) · 발주 추이 표 숫자 줄 맞춤 / v1.5 - 2026-11-24 [전체 품목 보기] 버튼에 색 · 발주 추이 위 합계에 (n품목)/(n점) 표기, 표 첫 줄은 '주차별 합계' · 가맹점 단위 곳→점 / v1.4 - 2026-11-24 발주 추이: 추이 그래프·칸 아래 막대 삭제(숫자 + ▲▼만) / v1.3 - 2026-11-24 발주 추이: 품목별·가맹점별 좌우 카드 · 맨 위 합계 줄 · N주차(실제 날짜 범위, 7일 미만 주 표시) · 줄마다 막대 그래프와 칸 아래 막대 / v1.2 - 2026-11-24 화면을 다른 메뉴와 같은 모양으로(상단 탭 바 + 오른쪽 DB 상태·새로고침, 버튼 모양 통일) · 기준 안내를 한 줄 요약 + [계산 기준] 펼침으로 묶음 · 구역 제목 키우고 설명은 괄호로 / v1.1 - 2026-11-24 바로가 품목만 보기([바로가 품목 설정]에서 고른 상품, 정하지 않은 상품은 추정 · 전체 보기 전환 가능) / v1.0 - 2026-11-24 신규: 엠즈 재고 대시보드(발주 우선순위 · 유통기한 임박 · 반품 현황 · 발주 추이). 자료는 엠즈 e플랫폼에서 읽어 전용 DB(구글 시트)에 저장한 것을 불러옴]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 엠즈 재고 (ms_stock.js)
 //  - 엠즈 e플랫폼(재고관리·주문관리) 화면에서 읽은 자료를 통째로 DB에 넣고, 여기서 계산해 보여 줌
@@ -436,12 +436,97 @@
         plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1c1917', titleFont: font, bodyFont: font, padding: 10, callbacks: { label: (it) => ` 순출고 수량: ${num(it.parsed.y, 0)}${R.series[it.dataIndex].part ? ' (진행 중)' : ''}` } } } } });
   }
 
+  // ---------- 6. 제품 판매 현황 (월별 발주 이력 hist 기반 · 항상 바로가 품목만) ----------
+  //  엠즈에서 매장으로 나간 바로가 품목의 금액. 출고 = 판매 계열(취소·미출고는 음수라 빠짐), 반품 = 매출구분에 '반품', 그 밖(샘플·할인 등)은 합계에서 뺌
+  //  엠즈 공급 금액 = 엠즈 주문대비 입고현황(판매처)에 찍힌 금액 그대로
+  //  바로가 납품 금액 = 수량 × 제품단가의 '엠즈 매입가(PK)'. 단가 이력이 없어서, 엠즈 단가가 지금 제품단가의 '엠즈 판매가(PK)'와 같은 줄만 계산(다르면 빈칸)
+  //  '곤트란쉐리에 공장(바로가)' 매장은 합계에서 빼고 따로 보여 줌
+  let salY = '', salM = null; // salM: '' = 연간 전체, '01'~'12'
+  const salFactory = (name) => /공장/.test(String(name || '')) && /바로가/.test(String(name || ''));
+  function salPriceMap(d) {
+    const out = {}, feed = typeof window.barogaMsStockFeed === 'function' ? window.barogaMsStockFeed() : { links: {} }, links = feed.links || {}, b = window.barogaProductPriceBridge;
+    let prods = [], rows = [];
+    try { if (b && typeof b.getProductionProducts === 'function') prods = b.getProductionProducts() || []; if (b && typeof b.getPkCostRows === 'function') rows = (b.getPkCostRows() || []).filter(Boolean); } catch (e) { prods = []; rows = []; }
+    const byCode = {}, sellBy = {};
+    prods.forEach((p) => { const c = String((p && p.productCode) || '').trim(); if (c && !byCode[c]) byCode[c] = p; });
+    rows.forEach((r) => { const n = String(r.productName || '').trim(); if (n && !(n in sellBy)) sellBy[n] = Number(r.msSellPricePk) || 0; });
+    d.stock.forEach((r) => {
+      const l = links[String(r[0])]; if (l === undefined || l === null || l === '') return;
+      const p = byCode[String(l).trim()]; if (!p) return;
+      const sell = sellBy[String(p.productName || '').trim()] || 0, buy = Number(p.msBuyPricePk) || 0;
+      if (sell > 0 && buy > 0) out[normName(r[1])] = { sell, buy };
+    });
+    return { map: out, ready: prods.length > 0 };
+  }
+  function salesCalc(C) {
+    const all = histRecs(); if (!all.length) return null;
+    const yms = Object.keys(data.hist).sort(), years = Array.from(new Set(yms.map((k) => k.slice(0, 4)))).sort().reverse(), asYm = data.asOf.slice(0, 7);
+    if (!years.includes(salY)) { salY = years.includes(asYm.slice(0, 4)) ? asYm.slice(0, 4) : years[0]; salM = null; }
+    if (salM === null) salM = data.hist[asYm] && asYm.slice(0, 4) === salY ? asYm.slice(5, 7) : '';
+    if (salM && !data.hist[`${salY}-${salM}`]) salM = '';
+    const isOwn = (r) => C.ownNames.has(r.nn) || (!C.allNames.has(r.nn) && /생지/.test(r.name));
+    const PM = salPriceMap(data), blank = () => ({ out: 0, ret: 0, retFac: 0, etc: 0, qty: 0, dlv: 0, base: 0, n: 0 });
+    const add = (o, r) => {
+      if (!r.sale && !r.ret) { o.etc += r.amt; return; }
+      o.n++; o.qty += r.qty; if (r.sale) o.out += r.amt; else { o.ret += r.amt; if (/매입처/.test(r.memo)) o.retFac += r.amt; }
+      const p = PM.map[r.nn]; if (p && r.qty && Math.abs(r.amt / r.qty - p.sell) < 1) { o.dlv += r.qty * p.buy; o.base += r.amt; }
+    };
+    const T = blank(), F = blank(), byM = {}, byItem = {}, byStore = {};
+    all.forEach((r) => {
+      if (r.date.slice(0, 4) !== salY || !isOwn(r)) return;
+      const mm = r.date.slice(5, 7), fac = salFactory(r.sn);
+      if (!fac) add(byM[mm] || (byM[mm] = blank()), r);
+      if (salM && mm !== salM) return;
+      if (fac) { add(F, r); return; }
+      add(T, r);
+      const it = byItem[r.nn] || (byItem[r.nn] = Object.assign(blank(), { name: r.name, spec: r.spec, last: '', guess: !C.ownNames.has(r.nn), priced: !!PM.map[r.nn] }));
+      add(it, r); if (r.date >= it.last) { it.last = r.date; it.name = r.name; it.spec = r.spec; }
+      const st = byStore[r.sc] || (byStore[r.sc] = Object.assign(blank(), { name: r.sn, items: new Set() }));
+      add(st, r); if (r.sale || r.ret) st.items.add(r.nn);
+    });
+    const net = (o) => o.out + o.ret, used = (o) => o.n > 0 || o.etc !== 0;
+    const items = Object.values(byItem).filter(used).sort((a, b) => net(b) - net(a)), stores = Object.values(byStore).filter(used).sort((a, b) => net(b) - net(a));
+    const months = []; for (let m = 1; m <= 12; m++) { const mm = pad(m), h = data.hist[`${salY}-${mm}`]; months.push({ mm, has: !!h, to: h ? h.to : '', part: !!h && `${salY}-${mm}` === asYm, v: byM[mm] || blank() }); }
+    return { T, F, items, stores, months, years, net, PM, label: salM ? `${salY}년 ${Number(salM)}월` : `${salY}년 전체`, guessN: items.filter((x) => x.guess).length };
+  }
+  function salesBody(C, sec) {
+    const R = salesCalc(C);
+    if (!R) return `<div class="${card} text-sm text-stone-600"><b>월별 발주 이력이 아직 없습니다.</b> "엠즈 재고 갱신해줘"로 갱신하면 그 달 치가 쌓입니다.</div>`;
+    const { T, F, net } = R, neg = (v) => (v < 0 ? 'text-rose-700' : ''), cover = (o) => (net(o) ? o.base / net(o) * 100 : 0);
+    const dlvCell = (o) => (o.base ? `${won(o.dlv)}${cover(o) < 99.5 ? `<span class="ml-1 text-xs font-bold text-amber-700" title="엠즈 공급 금액 가운데 납품 금액을 계산한 비중">${num(cover(o), 0)}%</span>` : ''}` : '<span class="text-stone-300">-</span>');
+    const chip = (v, label, on, dis) => `<button type="button" ${dis ? 'disabled' : `onclick="MsStock.setSales('${salY}','${v}')"`} class="px-3 h-9 rounded-xl text-sm font-extrabold transition whitespace-nowrap ${on ? 'bg-stone-900 text-white' : dis ? 'bg-stone-50 text-stone-300 border border-stone-100 cursor-not-allowed' : 'bg-white text-stone-700 border border-stone-200 hover:bg-stone-50 cursor-pointer'}">${label}</button>`;
+    const head = `<div class="${card} !py-3 flex flex-wrap items-center gap-1.5">
+        <select onchange="MsStock.setSales(this.value,'')" class="h-9 px-3 rounded-xl border border-stone-300 bg-white text-sm font-bold text-stone-800 cursor-pointer">${R.years.map((y) => `<option value="${y}" ${y === salY ? 'selected' : ''}>${y}년</option>`).join('')}</select>
+        ${chip('', '연간 전체', !salM)}${R.months.map((m) => chip(m.mm, Number(m.mm) + '월', salM === m.mm, !m.has)).join('')}
+        <span class="ml-auto text-xs text-stone-500">바로가 품목만 · 금액은 엠즈 화면 금액 그대로</span>
+      </div>`;
+    const k = (label, val, sub, cls) => `<div class="${card}"><div class="text-xs font-bold text-stone-500">${label}</div><div class="mt-1 text-xl font-extrabold tabular-nums ${cls || 'text-stone-900'}">${val}</div><div class="text-xs text-stone-500 mt-0.5">${sub}</div></div>`;
+    const kpis = `<div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        ${k('출고 금액', won(T.out), `${R.label} · 엠즈 공급 금액`)}
+        ${k('반품 금액', won(T.ret), `출고 대비 ${T.out ? num(Math.abs(T.ret) / T.out * 100, 2) : '0'}% · 그중 매입처 반품 ${won(T.retFac)}`, T.ret < 0 ? 'text-rose-700' : '')}
+        ${k('순 판매 금액', won(net(T)), `출고 − 반품 · 수량 ${num(T.qty, 0)}`)}
+        ${k('바로가 납품 금액', T.base ? won(T.dlv) : '-', T.base ? `수량 × 지금 엠즈 매입가 · 계산한 비중 ${num(cover(T), 0)}%` : (R.PM.ready ? '지금 단가와 맞는 줄이 없어 계산하지 않음' : '제품단가를 불러온 뒤에 보입니다'), T.base && cover(T) < 99.5 ? 'text-amber-800' : '')}
+        ${k('매장 · 품목', `${R.stores.length}점 · ${R.items.length}개`, `그 밖(샘플·할인 등) ${won(T.etc)}는 합계에서 뺌`)}
+      </div>`;
+    const maxM = Math.max(1, ...R.months.map((m) => Math.abs(net(m.v))));
+    const mRows = R.months.filter((m) => m.has).map((m) => `<tr onclick="MsStock.setSales('${salY}','${m.mm}')" class="cursor-pointer hover:bg-stone-50 ${salM === m.mm ? 'bg-amber-50/70' : ''}"><td class="${td} font-bold whitespace-nowrap">${Number(m.mm)}월${m.part ? ` <span class="text-xs font-bold text-amber-700">진행 중 · ${esc(m.to.slice(5).replace('-', '/'))}까지</span>` : ''}</td><td class="${td} text-right tabular-nums">${won(m.v.out)}</td><td class="${td} text-right tabular-nums ${neg(m.v.ret)}">${won(m.v.ret)}</td><td class="${td} text-right tabular-nums font-extrabold">${won(net(m.v))}</td><td class="${td} w-[28%]"><div class="h-2.5 rounded-sm" style="width:${Math.max(0, net(m.v)) / maxM * 100}%;background:${salM === m.mm ? R_BAR_ON : R_BAR}"></div></td><td class="${td} text-right tabular-nums">${dlvCell(m.v)}</td></tr>`).join('');
+    const Y = R.months.reduce((a, m) => { a.out += m.v.out; a.ret += m.v.ret; a.dlv += m.v.dlv; a.base += m.v.base; return a; }, { out: 0, ret: 0, dlv: 0, base: 0 });
+    const s1 = sec(`${salY}년 월별 판매 금액`, '공장 매장 제외 · 달을 누르면 그 달만 봅니다', repNowrap(tableWrap(`<th class="${th}">월</th><th class="${th} text-right">출고 금액</th><th class="${th} text-right">반품 금액</th><th class="${th} text-right">순 판매 금액</th><th class="${th}"></th><th class="${th} text-right">바로가 납품 금액</th>`, mRows + (mRows ? `<tr class="bg-stone-50 font-extrabold"><td class="${td}">합계</td><td class="${td} text-right tabular-nums">${won(Y.out)}</td><td class="${td} text-right tabular-nums ${neg(Y.ret)}">${won(Y.ret)}</td><td class="${td} text-right tabular-nums">${won(Y.out + Y.ret)}</td><td class="${td}"></td><td class="${td} text-right tabular-nums">${dlvCell(Y)}</td></tr>` : ''), '이 해의 이력이 없습니다.', 6)));
+    const tot = net(T) || 1, share = (o) => `${num(net(o) / tot * 100, 1)}%`;
+    const cI = repCut('salItem', R.items), cS = repCut('salStore', R.stores);
+    const s2 = sec('품목별 판매 금액', `${R.label} · 순 판매 금액 큰 순 · ${R.items.length}개`, repNowrap(tableWrap(`<th class="${th} w-8 text-right">#</th><th class="${th}">상품명</th><th class="${th}">규격</th><th class="${th} text-right">순 수량</th><th class="${th} text-right">출고 금액</th><th class="${th} text-right">반품 금액</th><th class="${th} text-right">순 판매 금액</th><th class="${th} text-right">비중</th><th class="${th} text-right">바로가 납품 금액</th>`, cI.rows.map((x, i) => `<tr><td class="${td} text-right text-xs text-stone-400 tabular-nums">${i + 1}</td><td class="${td} font-bold">${esc(x.name)}${x.guess ? ' <span class="text-xs font-bold text-amber-700" title="지금 엠즈 재고 목록에 없는 상품이라 이름의 \'생지\'로 바로가 품목이라고 추정">추정</span>' : ''}</td><td class="${td} text-xs text-stone-500">${esc(x.spec)}</td><td class="${td} text-right tabular-nums">${num(x.qty, 1)}</td><td class="${td} text-right tabular-nums">${won(x.out)}</td><td class="${td} text-right tabular-nums ${neg(x.ret)}">${x.ret ? won(x.ret) : '<span class="text-stone-300">-</span>'}</td><td class="${td} text-right tabular-nums font-extrabold">${won(net(x))}</td><td class="${td} text-right tabular-nums text-xs text-stone-500">${share(x)}</td><td class="${td} text-right tabular-nums">${dlvCell(x)}</td></tr>`).join(''), '이 기간에 나간 바로가 품목이 없습니다.', 9)) + cI.more);
+    const s3 = sec('매장별 판매 금액', `${R.label} · 순 판매 금액 큰 순 · ${R.stores.length}점`, repNowrap(tableWrap(`<th class="${th} w-8 text-right">#</th><th class="${th}">매장</th><th class="${th} text-right">품목 수</th><th class="${th} text-right">출고 금액</th><th class="${th} text-right">반품 금액</th><th class="${th} text-right">순 판매 금액</th><th class="${th} text-right">비중</th><th class="${th} text-right">바로가 납품 금액</th>`, cS.rows.map((x, i) => `<tr><td class="${td} text-right text-xs text-stone-400 tabular-nums">${i + 1}</td><td class="${td} font-bold">${esc(x.name)}</td><td class="${td} text-right tabular-nums">${x.items.size}</td><td class="${td} text-right tabular-nums">${won(x.out)}</td><td class="${td} text-right tabular-nums ${neg(x.ret)}">${x.ret ? won(x.ret) : '<span class="text-stone-300">-</span>'}</td><td class="${td} text-right tabular-nums font-extrabold">${won(net(x))}</td><td class="${td} text-right tabular-nums text-xs text-stone-500">${share(x)}</td><td class="${td} text-right tabular-nums">${dlvCell(x)}</td></tr>`).join(''), '이 기간에 나간 매장이 없습니다.', 8)) + cS.more);
+    const fac = F.n || F.etc ? `<div class="${card} !py-3 text-sm text-stone-700"><b>공장 매장(곤트란쉐리에 공장(바로가))</b> <span class="text-xs text-stone-500">· 위 합계에서 뺌</span> — 출고 <b class="tabular-nums">${won(F.out)}</b> · 반품 <b class="tabular-nums ${neg(F.ret)}">${won(F.ret)}</b> · 순 <b class="tabular-nums">${won(net(F))}</b>${F.etc ? ` · 그 밖(샘플·할인 등) <span class="tabular-nums">${won(F.etc)}</span>` : ''}</div>` : '';
+    const note = `<div class="text-xs text-stone-500 leading-relaxed">자료: 엠즈 주문대비 입고현황(판매처) · 상품구분 판매처로고 · 전체 물류센터 · 이력이 있는 달만. <b>출고 금액</b>은 판매·추가판매에 취소·조정·미출고를 부호 그대로 더한 값, <b>반품 금액</b>은 매출구분에 '반품'이 들어간 줄입니다. 샘플출고·매출할인·오출고는 합계에서 뺐습니다. 금액은 엠즈 화면에 찍힌 금액 그대로이며(부가세 포함 여부는 엠즈 화면 기준), 엠즈가 매장에 공급한 금액입니다.<br><b>바로가 납품 금액</b>은 수량 × 제품단가 메뉴의 지금 '엠즈 매입가(PK)'입니다. 지난 단가 이력이 없어서, 엠즈 단가가 지금 '엠즈 판매가(PK)'와 같은 줄만 계산했고 나머지는 빈칸입니다. 옆의 주황색 %는 엠즈 공급 금액 가운데 계산한 비중입니다.${R.guessN ? `<br><b>추정</b> 표시 ${R.guessN}개는 지금 엠즈 재고 목록에 없는 상품이라 이름의 '생지'로 바로가 품목이라고 본 것입니다. 생지가 아닌 옛 바로가 상품은 빠져 있을 수 있습니다.` : ''}</div>`;
+    return head + kpis + s1 + `<div class="grid grid-cols-1 gap-4">${s2}${s3}</div>` + fac + note;
+  }
+
   function render() {
     const el = root(); if (!el) return;
     if (repChart) { try { repChart.destroy(); } catch (e) {} repChart = null; } pendingReport = null;
     const dbOk = !!getUrl() && loaded, dbCls = !getUrl() ? 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100' : dbOk ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100';
     const bar = `<div class="w-full bg-stone-100/90 border-b border-stone-200 no-print"><div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-1.5">${tabBtn('DASH', 'layout-dashboard', '1. 대시보드')}${tabBtn('ORDER', 'clipboard-list', '2. 발주 우선순위')}${tabBtn('EXPIRY', 'calendar-days', '3. 유통기한 임박')}${tabBtn('RETURN', 'rotate-ccw', '4. 반품 현황')}${tabBtn('REPORT', 'bar-chart-3', '5. 운영 보고서')}</div>
+        <div class="flex flex-wrap items-center gap-1.5">${tabBtn('DASH', 'layout-dashboard', '1. 대시보드')}${tabBtn('ORDER', 'clipboard-list', '2. 발주 우선순위')}${tabBtn('EXPIRY', 'calendar-days', '3. 유통기한 임박')}${tabBtn('RETURN', 'rotate-ccw', '4. 반품 현황')}${tabBtn('REPORT', 'bar-chart-3', '5. 운영 보고서')}${tabBtn('SALES', 'coins', '6. 제품 판매 현황')}</div>
         <div class="flex items-center gap-1.5 ml-auto">
           <button type="button" onclick="MsStock.openDbModal()" title="DB 주소 설정" class="flex items-center gap-1.5 px-3 py-1.5 h-9 rounded-xl text-xs font-bold border transition cursor-pointer ${dbCls}"><span class="w-2 h-2 rounded-full ${!getUrl() ? 'bg-amber-500' : dbOk ? 'bg-emerald-500' : 'bg-stone-400'}"></span><span id="mssStatusText">${esc(statusText)}</span><i data-lucide="settings" class="w-3.5 h-3.5 ml-0.5 opacity-75"></i></button>
           <button type="button" onclick="MsStock.pickFile()" title="엠즈에서 읽어 만든 JSON 파일로 DB를 바꿉니다 (보통은 Claude가 자동으로 저장)" class="${BTN}"><i data-lucide="file-up" class="w-3.5 h-3.5"></i><span>자료 가져오기</span></button>
@@ -488,6 +573,7 @@
     else if (view === 'EXPIRY') body = sec('생산 금지 권장', '유통기한 안에 못 파는 수량 많은 순 · 지금 출고 속도 기준 · 공장 재고는 유통기한 자료가 없어 계산에서 제외', noProduceTable(C)) + sec('유통기한 임박', '100일 이내 또는 기한 전 소진이 어려운 재고 · 보라색 = 소진 불가 예상', expiryTable(C));
     else if (view === 'RETURN') body = sec('반품 현황', '', returnBlock(C));
     else if (view === 'REPORT') body = reportBody(C, sec);
+    else if (view === 'SALES') body = salesBody(C, sec);
     shell(basis + body);
   }
   let mounted = false;
@@ -509,5 +595,5 @@
   function ensureLoaded(cb) { if (loaded || loading || !getUrl()) return false; pull(false).then(() => { try { if (cb) cb(); } catch (e) {} }); return true; }
   function mount() { render(); if (!mounted) { mounted = true; pull(false); } }
   window.mountMsStockApp = mount;
-  window.MsStock = { mount, pull, planHints, ensureLoaded, pickFile, importSnapshot, preview, openDbModal, saveDbUrl, closeModal, setView: (v) => { view = v; render(); }, setReport: (m) => { repMode = m === 'M' ? 'M' : 'W'; render(); }, setReportKey: (v) => { repKey[repMode] = String(v); render(); }, toggleRep: (k) => { repOpen[k] = !repOpen[k]; render(); }, importHistory, packMonth, toggleOwn: () => { ownOnly = !ownOnly; render(); }, openOwnModal, saveOwn, _debug: () => ({ data, dbRevision, loaded, computed: data ? compute() : null }) };
+  window.MsStock = { mount, pull, planHints, ensureLoaded, pickFile, importSnapshot, preview, openDbModal, saveDbUrl, closeModal, setView: (v) => { view = v; render(); }, setReport: (m) => { repMode = m === 'M' ? 'M' : 'W'; render(); }, setReportKey: (v) => { repKey[repMode] = String(v); render(); }, toggleRep: (k) => { repOpen[k] = !repOpen[k]; render(); }, setSales: (y, m) => { salY = String(y); salM = /^(0[1-9]|1[0-2])$/.test(String(m)) ? String(m) : ''; render(); }, importHistory, packMonth, toggleOwn: () => { ownOnly = !ownOnly; render(); }, openOwnModal, saveOwn, _debug: () => ({ data, dbRevision, loaded, computed: data ? compute() : null }) };
 })();
