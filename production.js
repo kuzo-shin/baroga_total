@@ -2298,7 +2298,7 @@
     const base = db.stockBase;
     const feed = typeof window.barogaMsStockFeed === 'function' ? window.barogaMsStockFeed() : { loaded: false, records: [], links: {} };
     const map = {};
-    const ensure = (code, name) => map[code] || (map[code] = { code, name, base: 0, produced: 0, shipped: 0, direct: 0, internal: 0, adjust: 0 }); // shipped = 엠즈 출고, direct = 직출고, internal = 내부 출고(재활용·재작업·폐기 등)
+    const ensure = (code, name) => map[code] || (map[code] = { code, name, base: 0, produced: 0, shipped: 0, direct: 0, internal: 0, adjust: 0 }); // shipped = 엠즈 출고, direct = 직출고, internal = 내부 출고(재사용·재작업·폐기 등)
     products.forEach((p) => ensure(String(p.productCode), p.productName));
     const after = (d) => !base || String(d || '') > base.date;
     if (base) Object.entries(base.counts || {}).forEach(([code, pk]) => { if (code.startsWith('SEMI:')) return; ensure(code, (productByCode(code, products) || {}).productName || code).base = Number(pk) || 0; });
@@ -2429,7 +2429,7 @@
           </div>
         </div>
         <div class="overflow-x-auto"><table class="w-full text-left border-collapse text-sm min-w-[1100px]">
-          <thead><tr class="bg-stone-100 text-xs font-extrabold text-stone-600"><th class="py-2 px-2">파트</th><th class="py-2 px-2">코드</th><th class="py-2 px-2">품목</th><th class="py-2 px-2 text-right">실사</th><th class="py-2 px-2 text-right" title="포장 완료 등록 수량">+포장 입고</th><th class="py-2 px-2 text-right" title="제품 출고 → 1. 엠즈 출고 내역(엠즈 입고 엑셀)">−엠즈 출고</th><th class="py-2 px-2 text-right" title="제품 출고 → 5. 직출고에 손으로 등록한 수량">−직출고</th><th class="py-2 px-2 text-right" title="제품 출고 → 6. 내부 출고에 등록한 수량(재활용·재작업·폐기 등)">−내부 출고</th><th class="py-2 px-2 text-right">±조정</th><th class="py-2 px-2 text-right">현재고</th><th class="py-2 px-2 text-right">원가/단위</th><th class="py-2 px-2 text-right">원가 금액</th><th class="py-2 px-2 text-right">매입가/단위</th><th class="py-2 px-2 text-right">매입가 금액</th></tr></thead>
+          <thead><tr class="bg-stone-100 text-xs font-extrabold text-stone-600"><th class="py-2 px-2">파트</th><th class="py-2 px-2">코드</th><th class="py-2 px-2">품목</th><th class="py-2 px-2 text-right">실사</th><th class="py-2 px-2 text-right" title="포장 완료 등록 수량">+포장 입고</th><th class="py-2 px-2 text-right" title="제품 출고 → 1. 엠즈 출고 내역(엠즈 입고 엑셀)">−엠즈 출고</th><th class="py-2 px-2 text-right" title="제품 출고 → 5. 직출고에 손으로 등록한 수량">−직출고</th><th class="py-2 px-2 text-right" title="제품 출고 → 6. 내부 출고에 등록한 수량(재사용·재작업·폐기 등)">−내부 출고</th><th class="py-2 px-2 text-right">±조정</th><th class="py-2 px-2 text-right">현재고</th><th class="py-2 px-2 text-right">원가/단위</th><th class="py-2 px-2 text-right">원가 금액</th><th class="py-2 px-2 text-right">매입가/단위</th><th class="py-2 px-2 text-right">매입가 금액</th></tr></thead>
           <tbody>${trs || '<tr><td colspan="14" class="py-6 text-center text-xs text-stone-400">제품단가 탭 품목이 없습니다.</td></tr>'}</tbody>
         </table></div>
       </div>
