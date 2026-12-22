@@ -1,4 +1,4 @@
-// [VERSION: perms.js v1.3 - 2026-12-07 메뉴에 법인 카드 추가, Perms.names()(계정 이름 목록) / v1.2 - 2026-11-27 문구: 보기 → 조회 / v1.1 - 2026-11-27 계정 이름 칸(권한 관리 창) — 화면의 이메일을 이름으로 표시(Perms.nameOf) / v1.0 - 2026-11-27 신규: 계정별 메뉴 권한 적용(숨김·보기·수정) + 관리자용 권한 관리 창]
+// [VERSION: perms.js v1.4 - 2026-12-22 메뉴에 제안서·기획서 추가 / v1.3 - 2026-12-07 메뉴에 법인 카드 추가, Perms.names()(계정 이름 목록) / v1.2 - 2026-11-27 문구: 보기 → 조회 / v1.1 - 2026-11-27 계정 이름 칸(권한 관리 창) — 화면의 이메일을 이름으로 표시(Perms.nameOf) / v1.0 - 2026-11-27 신규: 계정별 메뉴 권한 적용(숨김·보기·수정) + 관리자용 권한 관리 창]
 // ============================================================================
 // 바로가 공장 ERP — 계정별 메뉴 권한 (window.Perms)
 //  - 서버 /api/me 가 알려 주는 내 권한을 화면에 적용: 숨김 = 상단 메뉴에서 가림, 보기 = 메뉴는 보이지만 저장 불가(서버가 거부), 수정 = 지금과 같음
@@ -10,8 +10,8 @@
 (function () {
   'use strict';
   if (/(^|\.)github\.io$/i.test(location.hostname) || location.protocol === 'file:') { window.Perms = { level: () => 'edit', nameOf: (e) => String(e || ''), names: () => [], canEdit: () => true, admin: false }; return; }
-  const MENUS = [['raw', '원재료'], ['recipe', '레시피'], ['price', '제품단가'], ['production', '생산일지 · 생산 재고'], ['ms_inbound', '제품 출고'], ['ms_stock', '엠즈 재고'], ['invoice', '거래명세서'], ['factory_log', '공장 일지'], ['corp_card', '법인 카드']];
-  const TAB_MENU = { RAW: 'raw', RECIPE: 'recipe', PRODUCT_PRICE: 'price', PRODUCTION: 'production', PROD_STOCK: 'production', MS_INBOUND: 'ms_inbound', MS_STOCK: 'ms_stock', INVOICE: 'invoice', FACTORY_LOG: 'factory_log', CORP_CARD: 'corp_card' };
+  const MENUS = [['raw', '원재료'], ['recipe', '레시피'], ['price', '제품단가'], ['production', '생산일지 · 생산 재고'], ['ms_inbound', '제품 출고'], ['ms_stock', '엠즈 재고'], ['invoice', '거래명세서'], ['factory_log', '공장 일지'], ['corp_card', '법인 카드'], ['proposal', '제안서·기획서']];
+  const TAB_MENU = { RAW: 'raw', RECIPE: 'recipe', PRODUCT_PRICE: 'price', PRODUCTION: 'production', PROD_STOCK: 'production', MS_INBOUND: 'ms_inbound', MS_STOCK: 'ms_stock', INVOICE: 'invoice', FACTORY_LOG: 'factory_log', CORP_CARD: 'corp_card', PROPOSAL: 'proposal' };
   const LV = [['edit', '수정'], ['view', '조회'], ['none', '숨김']];
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const toast = (m, t) => { try { if (typeof window.showToast === 'function') window.showToast(m, t || 'info'); } catch (e) {} };
@@ -31,7 +31,7 @@
     const lv = level(TAB_MENU[tab] || '');
     if (lv !== 'view') { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'permViewBadge'; el.className = 'fixed bottom-4 left-4 z-40 px-3 py-2 rounded-xl bg-stone-900 text-white text-xs font-bold shadow-lg'; document.body.appendChild(el); }
-    el.textContent = '조회 전용 — 수정 내용은 저장되지 않습니다';
+    el.textContent = tab === 'PROPOSAL' ? '조회 전용 — 확인과 코멘트만 남길 수 있습니다' : '조회 전용 — 수정 내용은 저장되지 않습니다';
   }
   function apply() {
     Object.entries(TAB_MENU).forEach(([tab, menu]) => { const b = document.getElementById('masterTab_' + tab); if (b) b.style.display = level(menu) === 'none' ? 'none' : ''; });
