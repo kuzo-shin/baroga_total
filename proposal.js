@@ -1,4 +1,4 @@
-// [VERSION: proposal.js v1.0 - 2026-12-22 신규: 제안서·기획서 메뉴 — 운영팀 ERP(gontran_operations public/proposal.js v1.8)와 같은 화면·사용법을 바로가 디자인으로 옮김 (사용자 요청 2026-12-22)]
+// [VERSION: proposal.js v1.1 - 2026-12-23 신제품 출시 양식(proposal_form.js)과 결재(승인·반려) / v1.0 - 2026-12-22 신규: 제안서·기획서 메뉴 — 운영팀 ERP(gontran_operations public/proposal.js v1.8)와 같은 화면·사용법을 바로가 디자인으로 옮김 (사용자 요청 2026-12-22)]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 제안서·기획서 (proposal.js)
 //  - 올리기: 메뉴 권한이 '수정'인 사람. 고치기·지우기: 올린 사람과 관리자. '조회' 계정은 보기·확인·코멘트만
@@ -107,7 +107,14 @@
     openModal(html) { modalDirty = false; const h = document.getElementById('ppModal'); h.innerHTML = `<div class="pp-back"><div class="pp-modal" id="ppBox" role="dialog" aria-modal="true">${html}</div></div>`; h.oninput = () => { modalDirty = true; }; h.onchange = h.oninput; },
     closeModal() { modalDirty = false; const h = document.getElementById('ppModal'); if (h) h.innerHTML = ''; },
   };
-  const P = { rows: [], staff: [], files: true, limit: { files: 20, mb: 30 }, id: null, one: null, fid: null, edit: null, hist: {}, app: null, canWrite: true, admin: false };
+  // 원가·배합 가져오기: 제품단가와 레시피 화면이 들고 있는 지금 값(DB 를 불러온 뒤에만). 저장하지 않은 수정이 화면에 있으면 그 값이 보임
+  const erpSource = {
+    rows() { try { const b = window.barogaProductPriceBridge; return (b && b.getCostSheet && b.getCostSheet()) || []; } catch (e) { return []; } },
+    list() { return this.rows().map((r) => ({ code: r.code, name: r.name })); },
+    cost(code) { const r = this.rows().find((x) => x.code === code); if (!r) return null; const d = new Date(Date.now() + 9 * 3600000).toISOString(); return Object.assign({}, r, { at: `${d.slice(0, 10)} ${d.slice(11, 16)}` }); },
+    mix(code) { try { return window.barogaRecipeMix(code); } catch (e) { return null; } },
+  };
+  const P = { me: '', rows: [], staff: [], files: true, limit: { files: 20, mb: 30 }, id: null, one: null, fid: null, edit: null, hist: {}, app: null, canWrite: true, admin: false };
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = (s) => A.esc(s);
   const DOC_EXT = { pdf: 'application/pdf', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ppt: 'application/vnd.ms-powerpoint', hwp: 'application/x-hwp', hwpx: 'application/vnd.hancom.hwpx', txt: 'text/plain', csv: 'text/csv' };
@@ -126,24 +133,28 @@
   async function render(app) {
     P.app = app;
     if (P.id != null) return openOne(P.id);
-    const j = await A.api('/api/proposals'); P.rows = j.rows; P.staff = j.staff; P.files = j.files; P.limit = j.limit;
+    const j = await A.api('/api/proposals'); P.rows = j.rows; P.staff = j.staff; P.files = j.files; P.limit = j.limit; P.me = j.me;
     paintList();
   }
 
   // ---------- 목록 ----------
+  const SIGN = '<span class="jchip bad">결재 필요</span>';
+  const formChip = (r) => (r.form ? `<span class="pp-fchip">신제품 출시</span>${window.ProposalForm.chip(r.form.state)}` : '');
   function paintList() {
-    const app = P.app, todo = P.rows.filter((r) => r.me.target && (!r.me.at || r.me.stale));
-    const row = (r) => { const st = r.me.at ? (r.me.stale ? '<span class="jchip warn">확인 후 파일이 바뀜</span>' : '<span class="jchip ok">확인함</span>') : r.me.target ? '<span class="jchip bad">확인 필요</span>' : '<span class="sub">대상 아님</span>';
-      return `<tr class="click" data-id="${r.id}" tabindex="0"><td><span class="pp-ttrow"><b class="pp-tt">${esc(r.title)}</b>${r.files.length ? `<span class="pp-fchip">${esc([...new Set(r.files.map((f) => kindOf(f)))].join(' · '))} ${r.files.length}개</span>` : '<span class="sub">파일 없음</span>'}</span></td><td class="nw">${esc(r.by_name)}</td><td class="nw">${esc(when(r.created_at).slice(0, 10))}</td><td class="nw">${esc(targetLabel(r.target))}</td><td class="nw"><b>${r.done}</b> / ${r.need}명</td><td class="nw">${r.comments || '-'}</td><td class="nw">${st}</td></tr>`; };
+    const app = P.app, sign = P.rows.filter((r) => r.form && r.form.todo), todo = P.rows.filter((r) => !sign.includes(r) && r.me.target && (!r.me.at || r.me.stale));
+    const row = (r) => { const st = r.form && r.form.todo ? SIGN : r.me.at ? (r.me.stale ? `<span class="jchip warn">${r.form ? '확인 후 내용이 바뀜' : '확인 후 파일이 바뀜'}</span>` : '<span class="jchip ok">확인함</span>') : r.me.target ? '<span class="jchip bad">확인 필요</span>' : '<span class="sub">대상 아님</span>';
+      return `<tr class="click" data-id="${r.id}" tabindex="0"><td><span class="pp-ttrow"><b class="pp-tt">${esc(r.title)}</b>${formChip(r)}${r.files.length ? `<span class="pp-fchip">${esc([...new Set(r.files.map((f) => kindOf(f)))].join(' · '))} ${r.files.length}개</span>` : r.form ? '' : '<span class="sub">파일 없음</span>'}</span></td><td class="nw">${esc(r.by_name)}</td><td class="nw">${esc(when(r.created_at).slice(0, 10))}</td><td class="nw">${esc(targetLabel(r.target))}</td><td class="nw"><b>${r.done}</b> / ${r.need}명</td><td class="nw">${r.comments || '-'}</td><td class="nw">${st}</td></tr>`; };
     // 휴대폰: 표 대신 카드(누르면 열림)
-    const stOf = (r) => (r.me.at ? (r.me.stale ? '<span class="jchip warn">확인 후 파일이 바뀜</span>' : '<span class="jchip ok">확인함</span>') : r.me.target ? '<span class="jchip bad">확인 필요</span>' : '<span class="sub">대상 아님</span>');
-    const card = (r) => `<li><button type="button" class="pp-card" data-id="${r.id}"><span class="pp-card-h"><b class="pp-tt">${esc(r.title)}</b>${stOf(r)}</span><span class="pp-card-m">${r.files.length ? `<span class="pp-fchip">${esc([...new Set(r.files.map((f) => kindOf(f)))].join(' · '))} ${r.files.length}개</span>` : '<span class="sub">파일 없음</span>'}<span class="sub">${esc(r.by_name)} · ${esc(when(r.created_at).slice(0, 10))}</span></span><span class="pp-card-f"><span>확인 대상 ${esc(targetLabel(r.target))}</span><span>확인 <b>${r.done}</b> / ${r.need}명</span><span>코멘트 ${r.comments || 0}</span></span></button></li>`;
+    const stOf = (r) => (r.form && r.form.todo ? SIGN : r.me.at ? (r.me.stale ? `<span class="jchip warn">${r.form ? '확인 후 내용이 바뀜' : '확인 후 파일이 바뀜'}</span>` : '<span class="jchip ok">확인함</span>') : r.me.target ? '<span class="jchip bad">확인 필요</span>' : '<span class="sub">대상 아님</span>');
+    const card = (r) => `<li><button type="button" class="pp-card" data-id="${r.id}"><span class="pp-card-h"><b class="pp-tt">${esc(r.title)}</b>${stOf(r)}</span><span class="pp-card-m">${formChip(r)}${r.files.length ? `<span class="pp-fchip">${esc([...new Set(r.files.map((f) => kindOf(f)))].join(' · '))} ${r.files.length}개</span>` : r.form ? '' : '<span class="sub">파일 없음</span>'}<span class="sub">${esc(r.by_name)} · ${esc(when(r.created_at).slice(0, 10))}</span></span><span class="pp-card-f"><span>확인 대상 ${esc(targetLabel(r.target))}</span><span>확인 <b>${r.done}</b> / ${r.need}명</span><span>코멘트 ${r.comments || 0}</span></span></button></li>`;
     app.innerHTML = `<div class="card">
-      <div class="bar"><div><h2 style="margin:0">제안서·기획서</h2><div class="sub">제안서를 올리고, 확인 동의와 코멘트를 받습니다. 누가 확인했는지와 코멘트는 로그인한 모두가 봅니다.</div></div><span class="grow"></span>${P.canWrite ? '<button class="btn pri" id="ppNew">제안서 올리기</button>' : ''}</div>
+      <div class="bar"><div><h2 style="margin:0">제안서·기획서</h2><div class="sub">제안서를 올리고, 확인 동의와 코멘트를 받습니다. 누가 확인했는지와 코멘트는 로그인한 모두가 봅니다.</div></div><span class="grow"></span>${P.canWrite ? '<button class="btn" id="ppNewForm">신제품 출시 양식 쓰기</button><button class="btn pri" id="ppNew">제안서 올리기</button>' : ''}</div>
+      ${sign.length ? `<div class="pp-todo"><b>내가 결재할 문서 ${sign.length}건</b><span class="sub">${esc(sign.slice(0, 3).map((r) => r.title).join(' · '))}${sign.length > 3 ? ' 외' : ''}</span></div>` : ''}
       ${todo.length ? `<div class="pp-todo"><b>내가 확인할 제안서 ${todo.length}건</b><span class="sub">${esc(todo.slice(0, 3).map((r) => r.title).join(' · '))}${todo.length > 3 ? ' 외' : ''}</span></div>` : ''}
       ${P.rows.length ? `<ul class="pp-cards">${P.rows.map(card).join('')}</ul><div class="tbl-wrap pp-wide"><table class="t pp-t"><thead><tr><th>제목</th><th>올린 사람</th><th>올린 날</th><th>확인 대상</th><th>확인</th><th>코멘트</th><th>내 상태</th></tr></thead><tbody>${P.rows.map(row).join('')}</tbody></table></div>` : '<div class="jempty">아직 올린 제안서가 없습니다.</div>'}
     </div>`;
     if ($('#ppNew', app)) $('#ppNew', app).onclick = () => editModal(null);
+    if ($('#ppNewForm', app)) $('#ppNewForm', app).onclick = () => editForm(null);
     $$('.pp-card', app).forEach((b) => b.addEventListener('click', () => openOne(Number(b.dataset.id)).catch(A.showErr)));
     $$('tr[data-id]', app).forEach((tr) => { const go = () => openOne(Number(tr.dataset.id)).catch(A.showErr); tr.addEventListener('click', go); tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); });
   }
@@ -160,32 +171,45 @@
     if (f.type === 'application/pdf') return `<iframe class="pp-pdf" src="${fileUrl(f)}" title="${esc(f.name)}"></iframe><div class="sub pp-pdfnote">휴대폰에서는 첫 쪽만 보일 수 있습니다. [새 창에서 열기]로 전체를 보세요.</div>`;
     return `<div class="pp-empty"><b>${esc(kindOf(f))} 파일은 이 화면에 바로 띄울 수 없습니다.</b><div class="sub" style="margin:6px 0 12px">아래 단추로 내려받아 ${esc(kindOf(f))} 프로그램에서 열어 읽어 주세요. 읽은 뒤 이 화면으로 돌아와 [확인했습니다]를 누르면 됩니다.</div><a class="btn pri" href="${fileUrl(f, 1)}">${esc(kindOf(f))} 파일 내려받기 (${size(f.size)})</a></div>`;
   }
+  // 양식 문서: 결재 칸(승인·반려)과 기록
+  const formDoc = (j) => ({ title: j.p.title, by: j.p.by_name, at: j.p.created_at, form: j.form.data, state: j.form.state, signs: j.form.signs, photos: j.files.filter((x) => /^image\//.test(x.type || '')).map((x) => ({ name: x.name, url: fileUrl(x) })) });
+  const SIGN_LOG = { ok: '승인', no: '반려', cancel: '결재 취소', reset: '내용이 바뀌어 결재를 다시 받음' };
+  function signBox(j) {
+    const F = j.form, my = F.signs.find((s) => s.email === j.me.email);
+    return `<div class="pp-box"><h3>결재 ${window.ProposalForm.chip(F.state)}</h3>
+      ${my && !my.verdict ? `<textarea class="pp-ta" id="ppMemo" rows="2" maxlength="1000" placeholder="의견 (반려할 때는 꼭 적어 주세요)" aria-label="결재 의견"></textarea><div class="pp-row"><span class="grow"></span><button type="button" class="btn pp-danger" id="ppNo">반려</button><button type="button" class="btn pri" id="ppOk">승인</button></div>` : ''}
+      ${F.signs.length ? `<ul class="pp-names">${F.signs.map((s) => `<li><span><span data-noi18n>${esc(s.name)}</span>${s.memo ? `<br><span class="sub" data-noi18n>${nl(s.memo)}</span>` : ''}</span><span class="sub">${s.verdict ? `<span class="jchip ${s.verdict === 'ok' ? 'ok' : 'bad'}">${s.verdict === 'ok' ? '승인' : '반려'}</span> <span data-noi18n>${esc(when(s.at))}</span>` : '<span class="jchip">대기</span>'}</span></li>`).join('')}</ul>` : '<div class="sub">결재자를 정하지 않은 작성 중 문서입니다. [수정]에서 결재자를 고르면 결재를 받습니다.</div>'}
+      ${my && my.verdict ? '<div class="pp-row"><span class="grow"></span><button type="button" class="btn sm" id="ppUnsign">내 결재 취소</button></div>' : ''}
+      ${F.log.length ? `<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">결재 기록 ${F.log.length}건</summary><ul class="pp-names">${F.log.slice().reverse().map((l) => `<li><span><span data-noi18n>${esc(l.name)}</span> · <span>${SIGN_LOG[l.verdict] || ''}</span>${l.memo ? `<br><span class="sub" data-noi18n>${nl(l.memo)}</span>` : ''}</span><span class="sub" data-noi18n>${esc(when(l.at))}</span></li>`).join('')}</ul></details>` : ''}</div>`;
+  }
   function paintOne() {
-    const app = P.app, j = P.one, p = j.p, f = j.files.find((x) => x.id === P.fid) || null;
+    const app = P.app, j = P.one, p = j.p, F = j.form, docs = F ? j.files.filter((x) => !/^image\//.test(x.type || '')) : j.files, f = docs.find((x) => x.id === P.fid) || (F ? docs[0] : null) || null;
     const need = j.pending.length + j.acks.filter((a) => a.target).length, done = j.acks.filter((a) => a.target).length;
     const myAck = j.acks.find((a) => a.email === j.me.email), stale = !!(myAck && myAck.stale);
     const ackBox = myAck && !stale ? `<div class="pp-acked"><b>확인했습니다</b><span class="sub">${esc(when(myAck.at))}</span><span class="grow"></span><button type="button" class="btn sm" id="ppUnack">취소</button></div>`
-      : `<button class="btn pri pp-ackbtn" id="ppAck">${stale ? '바뀐 파일을 다시 확인했습니다' : '확인했습니다'}</button><div class="sub">${stale ? `${esc(when(myAck.at))}에 확인한 뒤 파일이 바뀌었습니다.` : j.me.target ? '제안서를 읽고 내용을 알았다는 뜻입니다.' : '확인 대상은 아니지만 확인을 남길 수 있습니다.'}</div>`;
+      : `<button class="btn pri pp-ackbtn" id="ppAck">${stale ? (F ? '바뀐 내용을 다시 확인했습니다' : '바뀐 파일을 다시 확인했습니다') : '확인했습니다'}</button><div class="sub">${stale ? `${esc(when(myAck.at))}에 확인한 뒤 ${F ? '내용이' : '파일이'} 바뀌었습니다.` : j.me.target ? '제안서를 읽고 내용을 알았다는 뜻입니다.' : '확인 대상은 아니지만 확인을 남길 수 있습니다.'}</div>`;
     const cm = (c) => { const ed = P.edit === c.id, hist = c.hist || [];
       if (c.deleted_at) return `<li class="pp-cm gone"><div class="pp-cm-h"><b>${esc(c.name)}</b><span class="sub">${esc(when(c.created_at))}</span></div><div class="sub">지운 코멘트입니다 (${esc(when(c.deleted_at))})</div>${hist.length ? histHtml(c) : ''}</li>`;
       return `<li class="pp-cm"><div class="pp-cm-h"><b>${esc(c.name)}</b><span class="sub">${esc(when(c.created_at))}</span>${c.edits ? `<button type="button" class="pp-link" data-hist="${c.id}" aria-expanded="${!!P.hist[c.id]}" title="마지막 수정 ${esc(when(c.updated_at))}">이전 내용 ${c.edits}개</button>` : ''}<span class="grow"></span>${c.mine && !ed ? `<button type="button" class="pp-link" data-edit="${c.id}">수정</button><button type="button" class="pp-link" data-del="${c.id}">삭제</button>` : !c.mine && A.isAdmin() ? `<button type="button" class="pp-link" data-del="${c.id}">삭제</button>` : ''}</div>
         ${ed ? `<textarea class="pp-ta" id="ppEditTa" rows="3" maxlength="2000">${esc(c.text)}</textarea><div class="pp-row"><span class="sub">이전 코멘트 내역은 저장됩니다.</span><span class="grow"></span><button class="btn sm" data-cancel="1">취소</button><button class="btn sm pri" data-save="${c.id}">저장</button></div>` : `<div class="pp-cm-t">${nl(c.text)}</div>`}
         ${P.hist[c.id] ? histHtml(c) : ''}</li>`; };
     app.innerHTML = `<div class="card pp-one">
-      <div class="bar"><button class="btn" id="ppBack" aria-label="제안서 목록으로 돌아가기">‹ 뒤로가기</button><div class="pp-title"><h2 style="margin:0">${esc(p.title)}</h2><div class="sub">${esc(p.by_name)} · ${esc(when(p.created_at))} · 확인 대상 ${esc(targetLabel(p.target))}</div></div><span class="grow"></span>${p.can && P.canWrite ? '<button class="btn" id="ppEdit">수정</button><button class="btn pp-danger" id="ppDel">제안서 삭제</button>' : ''}</div>
+      <div class="bar"><button class="btn" id="ppBack" aria-label="제안서 목록으로 돌아가기">‹ 뒤로가기</button><div class="pp-title"><h2 style="margin:0">${esc(p.title)}</h2><div class="sub">${esc(p.by_name)} · ${esc(when(p.created_at))} · 확인 대상 ${esc(targetLabel(p.target))}</div></div><span class="grow"></span>${F ? '<button class="btn" id="ppPrint">인쇄</button>' : ''}${p.can && P.canWrite ? '<button class="btn" id="ppEdit">수정</button><button class="btn pp-danger" id="ppDel">제안서 삭제</button>' : ''}</div>
       ${p.note ? `<div class="pp-note">${nl(p.note)}</div>` : ''}
-      <ol class="pp-steps" aria-label="이 화면에서 할 일"><li class="${j.files.length ? '' : 'off'}"><b>1</b>${f && !inlineOk(f) ? '파일을 내려받아 읽기' : '문서 읽기'}</li><li class="${myAck && !stale ? 'done' : ''}"><b>2</b>${myAck && !stale ? '확인함' : '[확인했습니다] 누르기'}</li><li><b>3</b>의견이 있으면 코멘트 남기기</li><li class="go"><button type="button" class="pp-link" id="ppGo">확인·코멘트로 이동</button></li></ol>
+      ${F ? '' : `<ol class="pp-steps" aria-label="이 화면에서 할 일"><li class="${j.files.length ? '' : 'off'}"><b>1</b>${f && !inlineOk(f) ? '파일을 내려받아 읽기' : '문서 읽기'}</li><li class="${myAck && !stale ? 'done' : ''}"><b>2</b>${myAck && !stale ? '확인함' : '[확인했습니다] 누르기'}</li><li><b>3</b>의견이 있으면 코멘트 남기기</li><li class="go"><button type="button" class="pp-link" id="ppGo">확인·코멘트로 이동</button></li></ol>`}
       <div class="pp-grid">
         <section class="pp-doc">
-          ${j.files.length ? `<div class="pp-files" role="tablist" aria-label="파일">${j.files.map((x) => `<button type="button" role="tab" data-f="${x.id}" class="${x.id === P.fid ? 'on' : ''}" aria-selected="${x.id === P.fid}" title="${esc(x.name)}"><i>${esc(kindOf(x))}</i>${esc(x.name)}</button>`).join('')}</div>` : ''}
+          ${F ? window.ProposalForm.view(formDoc(j)) : ''}${F && docs.length ? '<h3 style="font-weight:800;margin:20px 0 8px">첨부 파일</h3>' : ''}
+          ${docs.length ? `<div class="pp-files" role="tablist" aria-label="파일">${docs.map((x) => `<button type="button" role="tab" data-f="${x.id}" class="${f && x.id === f.id ? 'on' : ''}" aria-selected="${!!f && x.id === f.id}" title="${esc(x.name)}"><i>${esc(kindOf(x))}</i>${esc(x.name)}</button>`).join('')}</div>` : ''}
           ${f ? `<div class="pp-fbar"><span class="sub">${esc(f.name)} · ${size(f.size)}</span><span class="grow"></span>${inlineOk(f) ? `<a class="btn sm" href="${fileUrl(f)}" target="_blank" rel="noopener">새 창에서 열기</a>` : ''}<a class="btn sm" href="${fileUrl(f, 1)}">내려받기</a></div>` : ''}
-          ${viewer(f)}
+          ${F && !docs.length ? '' : viewer(f)}
         </section>
         <aside class="pp-side" id="ppSide">
+          ${F ? signBox(j) : ''}
           <div class="pp-box"><h3>확인 <span class="sub">${done} / ${need}명</span></h3>
             ${ackBox}
             ${j.acks.length ? `<ul class="pp-names">${j.acks.map((a) => `<li><span>${esc(a.name)}${a.target ? '' : ' <span class="sub">대상 아님</span>'}</span><span class="sub">${a.stale ? '<span class="jchip warn">파일 바뀜</span> ' : ''}${esc(when(a.at))}</span></li>`).join('')}</ul>` : ''}
-            ${j.pending.length ? `<div class="pp-pend"><b>아직 확인 안 한 사람 ${j.pending.length}명</b><div>${j.pending.map((x) => `<span class="pp-chip">${esc(x.name)}</span>`).join('')}</div></div>` : need ? '<div class="sub" style="margin-top:8px">대상 모두가 확인했습니다.</div>' : ''}
+            ${F && F.state === 'draft' ? '' : j.pending.length ? `<div class="pp-pend"><b>아직 확인 안 한 사람 ${j.pending.length}명</b><div>${j.pending.map((x) => `<span class="pp-chip">${esc(x.name)}</span>`).join('')}</div></div>` : need ? '<div class="sub" style="margin-top:8px">대상 모두가 확인했습니다.</div>' : ''}
           </div>
           <div class="pp-box"><h3>코멘트 <span class="sub">${j.comments.filter((c) => !c.deleted_at).length}개</span></h3>
             ${j.comments.length ? `<ul class="pp-cms">${j.comments.map(cm).join('')}</ul>` : '<div class="sub">아직 코멘트가 없습니다.</div>'}
@@ -207,10 +231,26 @@
     $$('[data-cancel]', app).forEach((b) => b.addEventListener('click', () => { P.edit = null; paintOne(); }));
     $$('[data-save]', app).forEach((b) => b.addEventListener('click', async () => { const t = $('#ppEditTa', app).value.trim(); if (!t) { A.toast('코멘트 내용을 넣어 주세요', true); return; } try { await A.api(`/api/proposals/${p.id}/comments`, { method: 'PUT', body: { id: Number(b.dataset.save), text: t } }); P.edit = null; re(); } catch (e) { A.showErr(e); } }));
     $$('[data-del]', app).forEach((b) => b.addEventListener('click', async () => { if (!window.confirm('이 코멘트를 지울까요? 지운 표시와 시각은 남습니다.')) return; try { await A.api(`/api/proposals/comments/${b.dataset.del}`, { method: 'DELETE' }); re(); } catch (e) { A.showErr(e); } }));
-    if ($('#ppEdit', app)) $('#ppEdit', app).onclick = () => editModal(j);
+    if ($('#ppEdit', app)) $('#ppEdit', app).onclick = () => (F ? editForm(j) : editModal(j));
+    if ($('#ppPrint', app)) $('#ppPrint', app).onclick = () => window.ProposalForm.print(formDoc(j));
+    const sign = async (verdict, done) => { const memo = ($('#ppMemo', app) || {}).value || ''; if (verdict === 'no' && !memo.trim()) { A.toast('반려 사유를 적어 주세요', true); $('#ppMemo', app).focus(); return; } if (!window.confirm(verdict === 'ok' ? '이 문서를 승인할까요?' : verdict === 'no' ? '이 문서를 반려할까요?' : '내 결재를 취소할까요? 결재 전으로 돌아갑니다.')) return; try { await A.api(`/api/proposals/${p.id}/sign`, { method: 'POST', body: { verdict, memo, rev: p.rev, files_at: p.files_at } }); A.toast(done); re(); } catch (e) { A.showErr(e); } };
+    if ($('#ppOk', app)) { $('#ppOk', app).onclick = () => sign('ok', '승인했습니다'); $('#ppNo', app).onclick = () => sign('no', '반려했습니다'); }
+    if ($('#ppUnsign', app)) $('#ppUnsign', app).onclick = () => sign(null, '결재를 취소했습니다');
     if ($('#ppDel', app)) $('#ppDel', app).onclick = async () => { if (!window.confirm(`'${p.title}' 제안서를 지울까요?\n파일 ${j.files.length}개, 확인 ${j.acks.length}건, 코멘트 ${j.comments.length}개가 함께 지워지고 되돌릴 수 없습니다.`)) return; try { await A.api(`/api/proposals?id=${p.id}`, { method: 'DELETE' }); A.toast('지웠습니다'); $('#ppBack', app).click(); } catch (e) { A.showErr(e); } };
   }
   const histHtml = (c) => `<ol class="pp-hist" aria-label="이전 내용">${(c.hist || []).slice().reverse().map((h) => `<li><span class="sub">${esc(when(h.at))}에 쓴 내용</span><div>${nl(h.text)}</div></li>`).join('')}</ol>`;
+
+  // ---------- 신제품 출시 양식 쓰기 · 고치기 (proposal_form.js) ----------
+  async function editForm(j) {
+    const p = j ? j.p : null, F = j ? j.form : null;
+    if (!P.staff.length) { try { const l = await A.api('/api/proposals'); P.staff = l.staff; P.files = l.files; P.limit = l.limit; } catch (e) { A.showErr(e); return; } }
+    const back = () => (p ? openOne(p.id) : render(P.app)).catch(A.showErr);
+    window.ProposalForm.edit({ root: P.app, title: p ? p.title : '', data: F ? F.data : null, files: j ? j.files : [], staff: P.staff, author: p ? p.created_by : P.me, target: p ? p.target : 'all', signers: F ? F.signs.map((s) => s.email) : [], signed: F ? F.signs.filter((s) => s.verdict).length : 0,
+      limit: P.limit, canFiles: P.files, comm: null, erp: erpSource, fileUrl, size, toast: A.toast, allNote: `권한 관리에 등록된 계정 모두(지금 ${P.staff.length}명). 이 메뉴를 숨긴 계정은 빠집니다. 나중에 등록한 계정도 대상이 됩니다.`,
+      save: async (d) => (await A.api('/api/proposals', { method: 'PUT', body: Object.assign({ id: p ? p.id : undefined, rev: p ? p.rev : undefined, note: '' }, d) })).id,
+      upload: async (id, f) => { const res = await fetch(`/api/proposals/${id}/files?name=${encodeURIComponent(f.name)}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': f.type }, body: f.blob }); let r = null; try { r = await res.json(); } catch (_) { /* 응답이 JSON 이 아님 */ } if (!res.ok || !r || !r.ok) throw new Error((r && r.error) || `HTTP ${res.status}`); },
+      drop: (id) => A.api(`/api/proposals/files/${id}`, { method: 'DELETE' }), done: (id) => { P.fid = null; return openOne(id); }, cancel: back });
+  }
 
   // ---------- 올리기 · 고치기 창 ----------
   function editModal(j) {
@@ -268,6 +308,7 @@
     if (!document.getElementById('ppStyle')) { const st = document.createElement('style'); st.id = 'ppStyle'; st.textContent = CSS; document.head.appendChild(st); }
     if (!document.getElementById('ppMain')) root.innerHTML = '<div id="ppMain" class="ppx max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4"></div><div id="ppModal" class="ppx"></div>';
     const app = document.getElementById('ppMain');
+    if (window.ProposalForm.isDirty()) return; // 쓰던 양식이 있으면 다시 그리지 않음
     if (OLD) { app.innerHTML = '<div class="card"><b>제안서·기획서는 새 주소에서만 쓸 수 있습니다.</b></div>'; return; }
     if (P.one && ($('#ppTa', app) || {}).value) return; // 쓰던 코멘트가 있으면 다시 그리지 않음
     if (!app.innerHTML) app.innerHTML = '<div class="card jempty">불러오는 중입니다.</div>';
