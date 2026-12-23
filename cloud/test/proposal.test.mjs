@@ -106,3 +106,31 @@ for (const a of ['proposal.create', 'proposal.file.add', 'proposal.file.delete',
 r = await call('GET', '/api/proposals/one?id=999'); assert.strictEqual(r.status, 404);
 
 console.log('proposal.test: 모두 통과');
+
+// ===== 신제품 출시 양식 + 결재(승인·반려) =====
+{
+  const form = (x) => ({ kind: 'newproduct', data: { verdict: 'cond', sum: '시험 결론', mix: [{ n: '가짜 재료', kg: 12.5 }], cost: { name: '시험 제품', eaCost: 500, rel: 1000 }, ...x } });
+  const put = (o) => call('PUT', '/api/proposals', o), one = async (id) => (await call('GET', `/api/proposals/one?id=${id}`)).j, sign = (id, o) => call('POST', `/api/proposals/${id}/sign`, o);
+  as = 'kim@example.com';
+  let q = await put({ title: '시험 신제품', target: 'all', form: form(), signers: [] }); assert.ok(q.j.ok, JSON.stringify(q.j)); const id = q.j.id;
+  let d = await one(id); assert.strictEqual(d.form.state, 'draft'); assert.strictEqual(d.form.data.mix[0].kg, 12.5);
+  as = 'lee@example.com'; q = await call('GET', '/api/proposals'); let row = q.j.rows.find((x) => x.id === id); assert.strictEqual(row.form.state, 'draft'); assert.strictEqual(row.me.target, false, '작성 중이면 확인을 요구하지 않음'); assert.strictEqual((await sign(id, { verdict: 'ok', rev: 1, files_at: d.p.files_at })).status, 403, '결재자가 아니면 막음');
+  as = 'kim@example.com';
+  assert.strictEqual((await put({ id, rev: 1, title: '시험 신제품', target: 'all', form: form(), signers: ['kim@example.com'] })).status, 400, '작성자 본인은 결재 못 함');
+  assert.strictEqual((await put({ id, rev: 1, title: '시험 신제품', target: 'all', form: form(), signers: ['none@example.com'] })).status, 400, '없는 계정');
+  assert.strictEqual((await put({ id, rev: 1, title: '시험 신제품', target: 'all' })).status, 400, '양식을 일반 제안서로 못 바꿈');
+  assert.strictEqual((await put({ title: 'x', form: { kind: 'zzz', data: {} } })).status, 400); assert.strictEqual((await put({ title: 'x', form: form({ 'a<b': 1 }) })).status, 400); assert.strictEqual((await put({ title: 'x', form: form({ sum: 'a'.repeat(4001) }) })).status, 400);
+  q = await put({ id, rev: 1, title: '시험 신제품', target: 'all', form: form(), signers: ['boss@example.com', 'lee@example.com'] }); assert.ok(q.j.ok, JSON.stringify(q.j));
+  d = await one(id); assert.strictEqual(d.form.state, 'wait'); assert.deepStrictEqual(d.form.signs.map((s) => s.email), ['boss@example.com', 'lee@example.com'], '고른 순서');
+  const seen = () => ({ rev: d.p.rev, files_at: d.p.files_at });
+  as = 'lee@example.com'; assert.strictEqual((await call('GET', '/api/proposals')).j.rows.find((x) => x.id === id).form.todo, true);
+  assert.strictEqual((await sign(id, { verdict: 'no', ...seen() })).status, 400, '반려는 사유 필요'); assert.strictEqual((await sign(id, { verdict: 'maybe', ...seen() })).status, 400); assert.strictEqual((await sign(id, { verdict: 'ok', ...seen(), rev: 1 })).status, 409, '옛 내용을 보고 결재하면 막음');
+  assert.ok((await sign(id, { verdict: 'no', memo: '원가 확인 필요', ...seen() })).j.ok); d = await one(id); assert.strictEqual(d.form.state, 'no'); assert.ok(d.acks.some((a) => a.email === 'lee@example.com'), '결재하면 확인도 됨');
+  as = 'boss@example.com'; assert.ok((await sign(id, { verdict: 'ok', ...seen() })).j.ok); d = await one(id); assert.strictEqual(d.form.state, 'no', '한 명이라도 반려면 반려');
+  as = 'kim@example.com'; q = await put({ id, rev: d.p.rev, title: '시험 신제품', target: ['lee@example.com'], form: form(), signers: ['boss@example.com', 'lee@example.com'] }); d = await one(id); assert.strictEqual(d.form.signs.filter((s) => s.verdict).length, 2, '내용이 같으면 결재 그대로');
+  q = await put({ id, rev: d.p.rev, title: '시험 신제품', target: 'all', form: form({ sum: '고친 결론' }), signers: ['boss@example.com', 'lee@example.com'] }); assert.ok(q.j.ok); d = await one(id); assert.strictEqual(d.form.state, 'wait', '내용이 바뀌면 다시 결재'); assert.ok(d.form.log.some((l) => l.verdict === 'reset') && d.form.log.some((l) => l.memo === '원가 확인 필요'), '이전 결재는 기록에');
+  as = 'boss@example.com'; await sign(id, { verdict: 'ok', ...seen() }); as = 'lee@example.com'; await sign(id, { verdict: 'ok', ...seen() }); d = await one(id); assert.strictEqual(d.form.state, 'ok');
+  assert.ok((await sign(id, { verdict: null })).j.ok); d = await one(id); assert.strictEqual(d.form.state, 'wait', '내 결재 취소'); await sign(id, { verdict: 'ok', ...seen() });
+  as = 'boss@example.com'; assert.ok((await call('DELETE', `/api/proposals?id=${id}`)).j.ok); for (const t of ['proposal_forms', 'proposal_signs', 'proposal_sign_log']) assert.strictEqual(DB.raw.prepare(`SELECT COUNT(*) n FROM ${t} WHERE proposal_id = ?`).get(id).n, 0, t);
+}
+console.log('proposal.test(양식·결재): 모두 통과');

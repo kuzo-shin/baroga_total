@@ -2693,6 +2693,15 @@ async function pushRecipesToGoogleSheet(silent = false) {
 
 
 window.calculateRecipeMetrics = calculateRecipeMetrics;
+// [제안서·기획서] 신제품 출시 양식이 가져가는 1배합 투입(재료·중량). DB 를 불러온 뒤에만
+window.barogaRecipeMix = (code) => {
+    const rc = recipeDbLoaded ? (recipesData || []).find(r => String(r.productCode || '').trim() === String(code)) : null;
+    if (!rc) return null;
+    return { divG: parseFloat(rc.divisionWeight) || null, mix: (rc.ingredients || []).filter(g => g && g.item).map(g => {
+        const w = parseFloat(g.weightG) || 0, amt = g.rowType === 'RAW' && g.specGrams > 0 ? Math.round((parseFloat(g.unitPrice) || 0) / g.specGrams * w) : 0;
+        return { n: String(g.item).replace(/^\(반제품\)\s*/, ''), kg: Math.round(w) / 1000, memo: amt ? `재료비 ${amt.toLocaleString('ko-KR')}원` : '' };
+    }) };
+};
 window.renderRecipeDetailPanel = renderRecipeDetailPanel;
 
 // 초기 구동 시 레시피 DB 자동 동기화 연결

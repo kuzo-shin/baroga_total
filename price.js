@@ -1,5 +1,5 @@
 // ============================================================================
-// [VERSION: price.js v1.20 - 2026-11-27 새 주소에서는 DB 버튼이 Cloudflare 저장 상태 안내 · '구글 시트' 문구를 'DB'로 / price.js v1.19 - 2026-11-27 DB 요청을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.18 - 2026-11-26 UI 통일: 이모지를 선 아이콘으로 · 탭 높이 맞춤 / v1.17 - 2026-11-24 자동 저장 삭제: [DB 저장](Ctrl+S)을 눌러야 DB에 저장 · 저장 안 된 변경은 상태 배지에 표시, 새로고침 전 확인 / v1.16 - 2026-11-21 PK단위 원가표 행 삭제(중복·공정 DB에 없는 행), 행 추가 시 중복 생성 방지 / v1.15 - 2026-11-21 생산일지 손실 분석용 1배합 실생산(ea)·원재료비 제공 / v1.14 - 2026-11-21 생산일지용 품목 목록(PK 총생산원가 포함) 제공 / v1.13 - 2026-11-20 공정 상세 원재료비 카드도 레시피 실시간 값 표시 / v1.12 3~5단계 (레시피 재료비 실시간 반영·매장 수수료율 설정화·퇴직금 표기 정리) / v1.11 2단계 보안 (급여·고정비·매출·단가 기본값 코드에서 제거, DB 값만 사용) / v1.10 1단계 데이터 손실 방지 (저장 응답 확인 · 리비전 충돌 방지 · 불러오기 실패 시 저장 중지 · 빈 DB 자동 덮어쓰기 제거)]
+// [VERSION: price.js v1.21 - 2026-12-23 신제품 출시 양식에 줄 원가표 값(getCostSheet) / price.js v1.20 - 2026-11-27 새 주소에서는 DB 버튼이 Cloudflare 저장 상태 안내 · '구글 시트' 문구를 'DB'로 / price.js v1.19 - 2026-11-27 DB 요청을 CloudStore 경유로(전환되면 Cloudflare, 그 전에는 구글 DB 그대로) / v1.18 - 2026-11-26 UI 통일: 이모지를 선 아이콘으로 · 탭 높이 맞춤 / v1.17 - 2026-11-24 자동 저장 삭제: [DB 저장](Ctrl+S)을 눌러야 DB에 저장 · 저장 안 된 변경은 상태 배지에 표시, 새로고침 전 확인 / v1.16 - 2026-11-21 PK단위 원가표 행 삭제(중복·공정 DB에 없는 행), 행 추가 시 중복 생성 방지 / v1.15 - 2026-11-21 생산일지 손실 분석용 1배합 실생산(ea)·원재료비 제공 / v1.14 - 2026-11-21 생산일지용 품목 목록(PK 총생산원가 포함) 제공 / v1.13 - 2026-11-20 공정 상세 원재료비 카드도 레시피 실시간 값 표시 / v1.12 3~5단계 (레시피 재료비 실시간 반영·매장 수수료율 설정화·퇴직금 표기 정리) / v1.11 2단계 보안 (급여·고정비·매출·단가 기본값 코드에서 제거, DB 값만 사용) / v1.10 1단계 데이터 손실 방지 (저장 응답 확인 · 리비전 충돌 방지 · 불러오기 실패 시 저장 중지 · 빈 DB 자동 덮어쓰기 제거)]
 // 바로가 공장 통합 관리 시스템 - 제품단가 전용 모듈 (price.js)
 // ============================================================================
 (function () {
@@ -2235,6 +2235,13 @@
               };
             });
           },
+          // [제안서·기획서] 신제품 출시 양식이 가져가는 PK단위 원가표의 재료 값. DB 를 불러오기 전에는 빈 목록(처음 들어 있는 예시 값을 쓰지 않게)
+          getCostSheet: () => (!priceDbLoadedRef.current ? [] : pkCostRows.filter(Boolean).map((r) => {
+            const m = laborDbByProductName.findMatch(r); if (!m) return null;
+            const part = settings.partAllocations.find((p) => ((m.catKey === 'PIE' && p.name.includes('파이')) || (m.catKey === 'DOUGH' && p.name.includes('알생지')) || (m.catKey === 'PARBAKE' && p.name.includes('파베이크')) || (m.catKey === 'BAKERY' && p.name.includes('제과')))), fee = parseFloat(settings.storeCommissionRatePercent);
+            return { code: String(m.productCode || normalizeCodeStr(r.productCode) || ''), name: r.productName || '', batchEa: Number(m.batchOutputEa) || 0, pkEa: Number(m.pkQuantityEa) || 0, batchPk: Number(m.batchOutputPk) || 0, mat: Number(m.batchMaterialCost) || 0, labor: Number(m.totalBatchLaborCost) || 0,
+              factor: part && Number(part.laborFactor) > 0 ? Number(part.laborFactor) : 1, fixed: calc.fixedCostRatioPercent, comm: isFinite(fee) ? fee : 9.29, rel: Number(r.releasePriceEa) || 0, gontran: Number(r.gontranPriceEa) || 0 };
+          }).filter((x) => x && x.code)),
           findPriceByRecipe: (code, name, recipeType = 'PRODUCT') => {
             const cleanCode = normalizeCodeStr(code);
             const normRcName = normalizeProductName(name);
