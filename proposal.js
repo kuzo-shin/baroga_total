@@ -1,4 +1,4 @@
-// [VERSION: proposal.js v1.4 - 2026-12-23 대표 승인: 대표 계정에 초록 [승인완료], 목록·문서에 승인 표시 / proposal.js v1.3 - 2026-12-23 단추 이름: 제안서 작성 · 신제품 출시 양식 작성 / v1.2 - 2026-12-23 양식 문서의 표지에 제목 / v1.1 - 2026-12-23 신제품 출시 양식(proposal_form.js)과 결재(승인·반려) / v1.0 - 2026-12-22 신규: 제안서·기획서 메뉴 — 운영팀 ERP(gontran_operations public/proposal.js v1.8)와 같은 화면·사용법을 바로가 디자인으로 옮김 (사용자 요청 2026-12-22)]
+// [VERSION: proposal.js v1.3 - 2026-12-23 단추 이름: 제안서 작성 · 신제품 출시 양식 작성 / v1.2 - 2026-12-23 양식 문서의 표지에 제목 / v1.1 - 2026-12-23 신제품 출시 양식(proposal_form.js)과 결재(승인·반려) / v1.0 - 2026-12-22 신규: 제안서·기획서 메뉴 — 운영팀 ERP(gontran_operations public/proposal.js v1.8)와 같은 화면·사용법을 바로가 디자인으로 옮김 (사용자 요청 2026-12-22)]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 제안서·기획서 (proposal.js)
 //  - 올리기: 메뉴 권한이 '수정'인 사람. 고치기·지우기: 올린 사람과 관리자. '조회' 계정은 보기·확인·코멘트만
@@ -48,8 +48,6 @@
 .pp-box { background: var(--fill2); border-radius: 12px; padding: 12px; } .pp-box h3 { margin: 0 0 8px; font-size: 14px; }
 .pp-ackbtn { width: 100%; min-height: 44px; margin-bottom: 6px; } .pp-acked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; background: #ecfdf5; color: var(--green); border-radius: 10px; padding: 10px 12px; } .pp-acked .sub { color: inherit; } .pp-acked .btn { margin-left: auto; min-height: 32px; padding: 4px 12px; }
 .pp-names { list-style: none; margin: 10px 0 0; padding: 0; background: #fff; border-radius: 10px; border: 1px solid var(--line2); } .pp-names li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; font-size: 13px; border-top: 1px solid var(--line); } .pp-names li:first-child { border-top: 0; }
-.ppx .btn.pp-apbtn { width: 100%; min-height: 48px; margin-bottom: 6px; background: #1f7a35; border-color: #1f7a35; color: #fff; font-size: 16px; font-weight: 800; } .ppx .btn.pp-apbtn:hover { background: #186129; color: #fff; }
-.pp-ceo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line2); font-size: 13px; } .pp-ceo select { min-height: 36px; max-width: 100%; border: 1px solid var(--line2); border-radius: 10px; padding: 0 10px; font: inherit; background: #fff; }
 .pp-pend { margin-top: 10px; font-size: 13px; } .pp-pend > div { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; } .pp-chip { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #fff; border: 1px solid var(--line2); font-size: 12.5px; }
 .pp-cms { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; } .pp-cm { background: #fff; border: 1px solid var(--line2); border-radius: 10px; padding: 8px 10px; } .pp-cm.gone { background: transparent; border-style: dashed; }
 .pp-cm-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 13px; } .pp-cm-t { margin-top: 4px; font-size: 13.5px; line-height: 1.6; word-break: break-word; }
@@ -135,45 +133,32 @@
   async function render(app) {
     P.app = app;
     if (P.id != null) return openOne(P.id);
-    const j = await A.api('/api/proposals'); P.rows = j.rows; P.staff = j.staff; P.files = j.files; P.limit = j.limit; P.me = j.me; P.ceo = j.ceo || {};
+    const j = await A.api('/api/proposals'); P.rows = j.rows; P.staff = j.staff; P.files = j.files; P.limit = j.limit; P.me = j.me;
     paintList();
   }
 
   // ---------- 목록 ----------
   const SIGN = '<span class="jchip bad">결재 필요</span>';
   const formChip = (r) => (r.form ? `<span class="pp-fchip">신제품 출시</span>${window.ProposalForm.chip(r.form.state)}` : '');
-  // 대표 승인 표시. 대표에게는 아직 승인하지 않은 것도 보여 줌
-  const apChip = (r) => (r.ap ? (r.ap.stale ? '<span class="jchip warn">승인 후 내용이 바뀜</span>' : '<span class="jchip ok">대표 승인</span>') : P.ceo.me ? '<span class="jchip bad">승인 필요</span>' : '');
-  const ceoBox = () => (P.ceo.can ? `<div class="pp-ceo"><label for="ppCeo"><b>대표 계정</b></label><select id="ppCeo"><option value="">지정 안 함</option>${P.staff.map((x) => `<option value="${esc(x.email)}"${x.email === P.ceo.email ? ' selected' : ''} data-noi18n>${esc(x.name)} (${esc(x.email)})</option>`).join('')}</select><button type="button" class="btn sm" id="ppCeoSave">저장</button><span class="sub adm-only">이 계정에는 모든 제안서에 [승인완료] 단추가 나옵니다. (관리자에게만 보이는 메시지입니다.)</span></div>` : '');
   function paintList() {
     const app = P.app, sign = P.rows.filter((r) => r.form && r.form.todo), todo = P.rows.filter((r) => !sign.includes(r) && r.me.target && (!r.me.at || r.me.stale));
     const row = (r) => { const st = r.form && r.form.todo ? SIGN : r.me.at ? (r.me.stale ? `<span class="jchip warn">${r.form ? '확인 후 내용이 바뀜' : '확인 후 파일이 바뀜'}</span>` : '<span class="jchip ok">확인함</span>') : r.me.target ? '<span class="jchip bad">확인 필요</span>' : '<span class="sub">대상 아님</span>';
-      return `<tr class="click" data-id="${r.id}" tabindex="0"><td><span class="pp-ttrow"><b class="pp-tt">${esc(r.title)}</b>${apChip(r)}${formChip(r)}${r.files.length ? `<span class="pp-fchip">${esc([...new Set(r.files.map((f) => kindOf(f)))].join(' · '))} ${r.files.length}개</span>` : r.form ? '' : '<span class="sub">파일 없음</span>'}</span></td><td class="nw">${esc(r.by_name)}</td><td class="nw">${esc(when(r.created_at).slice(0, 10))}</td><td class="nw">${esc(targetLabel(r.target))}</td><td class="nw"><b>${r.done}</b> / ${r.need}명</td><td class="nw">${r.comments || '-'}</td><td class="nw">${st}</td></tr>`; };
+      return `<tr class="click" data-id="${r.id}" tabindex="0"><td><span class="pp-ttrow"><b class="pp-tt">${esc(r.title)}</b>${formChip(r)}${r.files.length ? `<span class="pp-fchip">${esc([...new Set(r.files.map((f) => kindOf(f)))].join(' · '))} ${r.files.length}개</span>` : r.form ? '' : '<span class="sub">파일 없음</span>'}</span></td><td class="nw">${esc(r.by_name)}</td><td class="nw">${esc(when(r.created_at).slice(0, 10))}</td><td class="nw">${esc(targetLabel(r.target))}</td><td class="nw"><b>${r.done}</b> / ${r.need}명</td><td class="nw">${r.comments || '-'}</td><td class="nw">${st}</td></tr>`; };
     // 휴대폰: 표 대신 카드(누르면 열림)
     const stOf = (r) => (r.form && r.form.todo ? SIGN : r.me.at ? (r.me.stale ? `<span class="jchip warn">${r.form ? '확인 후 내용이 바뀜' : '확인 후 파일이 바뀜'}</span>` : '<span class="jchip ok">확인함</span>') : r.me.target ? '<span class="jchip bad">확인 필요</span>' : '<span class="sub">대상 아님</span>');
-    const card = (r) => `<li><button type="button" class="pp-card" data-id="${r.id}"><span class="pp-card-h"><b class="pp-tt">${esc(r.title)}</b>${stOf(r)}</span><span class="pp-card-m">${apChip(r)}${formChip(r)}${r.files.length ? `<span class="pp-fchip">${esc([...new Set(r.files.map((f) => kindOf(f)))].join(' · '))} ${r.files.length}개</span>` : r.form ? '' : '<span class="sub">파일 없음</span>'}<span class="sub">${esc(r.by_name)} · ${esc(when(r.created_at).slice(0, 10))}</span></span><span class="pp-card-f"><span>확인 대상 ${esc(targetLabel(r.target))}</span><span>확인 <b>${r.done}</b> / ${r.need}명</span><span>코멘트 ${r.comments || 0}</span></span></button></li>`;
+    const card = (r) => `<li><button type="button" class="pp-card" data-id="${r.id}"><span class="pp-card-h"><b class="pp-tt">${esc(r.title)}</b>${stOf(r)}</span><span class="pp-card-m">${formChip(r)}${r.files.length ? `<span class="pp-fchip">${esc([...new Set(r.files.map((f) => kindOf(f)))].join(' · '))} ${r.files.length}개</span>` : r.form ? '' : '<span class="sub">파일 없음</span>'}<span class="sub">${esc(r.by_name)} · ${esc(when(r.created_at).slice(0, 10))}</span></span><span class="pp-card-f"><span>확인 대상 ${esc(targetLabel(r.target))}</span><span>확인 <b>${r.done}</b> / ${r.need}명</span><span>코멘트 ${r.comments || 0}</span></span></button></li>`;
     app.innerHTML = `<div class="card">
       <div class="bar"><div><h2 style="margin:0">제안서·기획서</h2><div class="sub">제안서를 올리고, 확인 동의와 코멘트를 받습니다. 누가 확인했는지와 코멘트는 로그인한 모두가 봅니다.</div></div><span class="grow"></span>${P.canWrite ? '<button class="btn" id="ppNewForm">신제품 출시 양식 작성</button><button class="btn pri" id="ppNew">제안서 작성</button>' : ''}</div>
-      ${(() => { const l = P.ceo.me ? P.rows.filter((r) => !r.ap || r.ap.stale) : []; return l.length ? `<div class="pp-todo"><b>승인할 제안서 ${l.length}건</b><span class="sub">${esc(l.slice(0, 3).map((r) => r.title).join(' · '))}${l.length > 3 ? ' 외' : ''}</span></div>` : ''; })()}
       ${sign.length ? `<div class="pp-todo"><b>내가 결재할 문서 ${sign.length}건</b><span class="sub">${esc(sign.slice(0, 3).map((r) => r.title).join(' · '))}${sign.length > 3 ? ' 외' : ''}</span></div>` : ''}
       ${todo.length ? `<div class="pp-todo"><b>내가 확인할 제안서 ${todo.length}건</b><span class="sub">${esc(todo.slice(0, 3).map((r) => r.title).join(' · '))}${todo.length > 3 ? ' 외' : ''}</span></div>` : ''}
       ${P.rows.length ? `<ul class="pp-cards">${P.rows.map(card).join('')}</ul><div class="tbl-wrap pp-wide"><table class="t pp-t"><thead><tr><th>제목</th><th>올린 사람</th><th>올린 날</th><th>확인 대상</th><th>확인</th><th>코멘트</th><th>내 상태</th></tr></thead><tbody>${P.rows.map(row).join('')}</tbody></table></div>` : '<div class="jempty">아직 올린 제안서가 없습니다.</div>'}
-      ${ceoBox()}
     </div>`;
-    if ($('#ppCeoSave', app)) $('#ppCeoSave', app).onclick = async () => { try { await A.api('/api/proposals/ceo', { method: 'PUT', body: { email: $('#ppCeo', app).value } }); A.toast('대표 계정을 저장했습니다'); render(app).catch(A.showErr); } catch (e) { A.toast(e.message, true); } };
     if ($('#ppNew', app)) $('#ppNew', app).onclick = () => editModal(null);
     if ($('#ppNewForm', app)) $('#ppNewForm', app).onclick = () => editForm(null);
     $$('.pp-card', app).forEach((b) => b.addEventListener('click', () => openOne(Number(b.dataset.id)).catch(A.showErr)));
     $$('tr[data-id]', app).forEach((tr) => { const go = () => openOne(Number(tr.dataset.id)).catch(A.showErr); tr.addEventListener('click', go); tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); });
   }
 
-  // 대표 승인 칸: 대표에게는 초록 [승인완료], 다른 사람에게는 승인 여부
-  function apBox(j) {
-    const a = j.ap, ok = a && !a.stale, st = a && a.stale ? `<div class="sub">${esc(when(a.at))}에 승인한 뒤 내용이 바뀌었습니다.</div>` : '';
-    if (ok) return `<div class="pp-box"><h3>대표 승인</h3><div class="pp-acked"><b>승인완료</b><span class="sub">${esc(when(a.at))}</span><span class="grow"></span>${j.ceo ? '<button type="button" class="btn sm" id="ppUnap">취소</button>' : ''}</div></div>`;
-    if (j.ceo) return `<div class="pp-box"><h3>대표 승인</h3><button type="button" class="btn pp-apbtn" id="ppAp">승인완료</button>${st || '<div class="sub">누르면 승인한 시각이 남고 모두에게 보입니다.</div>'}</div>`;
-    return `<div class="pp-box"><h3>대표 승인 <span class="jchip${a ? ' warn' : ''}">${a ? '승인 후 내용이 바뀜' : '승인 전'}</span></h3>${st}</div>`;
-  }
   // ---------- 한 건: 왼쪽 문서, 오른쪽 확인·코멘트 ----------
   async function openOne(id) {
     const j = await A.api(`/api/proposals/one?id=${id}`);
@@ -221,7 +206,6 @@
         </section>
         <aside class="pp-side" id="ppSide">
           ${F ? signBox(j) : ''}
-          ${apBox(j)}
           <div class="pp-box"><h3>확인 <span class="sub">${done} / ${need}명</span></h3>
             ${ackBox}
             ${j.acks.length ? `<ul class="pp-names">${j.acks.map((a) => `<li><span>${esc(a.name)}${a.target ? '' : ' <span class="sub">대상 아님</span>'}</span><span class="sub">${a.stale ? '<span class="jchip warn">파일 바뀜</span> ' : ''}${esc(when(a.at))}</span></li>`).join('')}</ul>` : ''}
@@ -239,8 +223,6 @@
     $('#ppBack', app).onclick = () => { P.id = null; P.one = null; P.fid = null; P.edit = null; P.hist = {}; render(app).catch(A.showErr); };
     if ($('#ppGo', app)) $('#ppGo', app).onclick = () => $('#ppSide', app).scrollIntoView({ behavior: 'smooth', block: 'start' });
     $$('[data-f]', app).forEach((b) => b.addEventListener('click', () => { P.fid = b.dataset.f; paintOne(); }));
-    if ($('#ppAp', app)) $('#ppAp', app).onclick = async () => { $('#ppAp', app).disabled = true; try { await A.api(`/api/proposals/${p.id}/approve`, { method: 'POST', body: { rev: p.rev, files_at: p.files_at } }); A.toast('승인했습니다'); } catch (e) { A.toast(e.message, true); } re(); };
-    if ($('#ppUnap', app)) $('#ppUnap', app).onclick = async () => { if (!window.confirm('승인을 취소할까요? 승인 전 상태로 돌아갑니다.')) return; try { await A.api(`/api/proposals/${p.id}/approve`, { method: 'DELETE' }); A.toast('승인을 취소했습니다'); re(); } catch (e) { A.toast(e.message, true); } };
     if ($('#ppAck', app)) $('#ppAck', app).onclick = async () => { try { await A.api(`/api/proposals/${p.id}/ack`, { method: 'POST' }); A.toast('확인을 남겼습니다'); re(); } catch (e) { A.showErr(e); } };
     if ($('#ppUnack', app)) $('#ppUnack', app).onclick = async () => { if (!window.confirm('확인을 취소할까요? 확인 전 상태로 돌아갑니다.')) return; try { await A.api(`/api/proposals/${p.id}/ack`, { method: 'DELETE' }); A.toast('확인을 취소했습니다'); re(); } catch (e) { A.showErr(e); } };
     $('#ppSend', app).onclick = async () => { const t = $('#ppTa', app).value.trim(); if (!t) { A.toast('코멘트 내용을 넣어 주세요', true); return; } try { await A.api(`/api/proposals/${p.id}/comments`, { method: 'PUT', body: { text: t } }); re(); } catch (e) { A.showErr(e); } };
