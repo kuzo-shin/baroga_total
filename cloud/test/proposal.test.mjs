@@ -133,4 +133,25 @@ console.log('proposal.test: 모두 통과');
   assert.ok((await sign(id, { verdict: null })).j.ok); d = await one(id); assert.strictEqual(d.form.state, 'wait', '내 결재 취소'); await sign(id, { verdict: 'ok', ...seen() });
   as = 'boss@example.com'; assert.ok((await call('DELETE', `/api/proposals?id=${id}`)).j.ok); for (const t of ['proposal_forms', 'proposal_signs', 'proposal_sign_log']) assert.strictEqual(DB.raw.prepare(`SELECT COUNT(*) n FROM ${t} WHERE proposal_id = ?`).get(id).n, 0, t);
 }
+// ---- 대표 승인: 대표 계정만, 모든 제안서에, 바뀌면 다시 ----
+{
+  as = 'boss@example.com'; let q = await call('PUT', '/api/proposals', { title: '가짜 승인 시험', note: '설명', target: ['lee@example.com'] }); const id = q.j.id;
+  const one = async () => (await call('GET', `/api/proposals/one?id=${id}`)).j, ap = async (m = 'POST', body) => { const o = await one(); return call(m, `/api/proposals/${id}/approve`, m === 'POST' ? (body || { rev: o.p.rev, files_at: o.p.files_at }) : undefined); };
+  q = await ap(); assert.strictEqual(q.status, 403, '대표를 정하기 전에는 아무도 승인할 수 없음');
+  as = 'kim@example.com'; q = await call('PUT', '/api/proposals/ceo', { email: 'kim@example.com' }); assert.strictEqual(q.status, 403, '직원은 대표 계정을 정할 수 없음');
+  as = 'boss@example.com'; q = await call('PUT', '/api/proposals/ceo', { email: 'nobody@x.kr' }); assert.strictEqual(q.status, 400);
+  q = await call('PUT', '/api/proposals/ceo', { email: 'kim@example.com' }); assert.ok(q.j.ok, JSON.stringify(q.j));
+  q = await ap(); assert.strictEqual(q.status, 403, '관리자여도 대표가 아니면 승인할 수 없음'); assert.strictEqual((await call('GET', '/api/proposals')).j.ceo.email, 'kim@example.com');
+  as = 'kim@example.com'; let o = await one(); assert.strictEqual(o.ceo, true, '확인 대상이 아니어도 대표에게는 단추'); assert.strictEqual(o.ap, null);
+  q = await call('GET', '/api/proposals'); assert.strictEqual(q.j.ceo.me, true); assert.strictEqual(q.j.ceo.email, '', '대표 계정 주소는 관리자에게만');
+  q = await ap('POST', { rev: 99, files_at: o.p.files_at }); assert.strictEqual(q.status, 409, '보는 동안 바뀌면 막음');
+  q = await ap(); assert.ok(q.j.ok && q.j.at); q = await ap(); assert.ok(q.j.already);
+  as = 'lee@example.com'; o = await one(); assert.strictEqual(o.ceo, false); assert.strictEqual(o.ap.stale, false, '다른 사람에게도 승인이 보임'); assert.ok(!o.acks.length, '승인은 확인과 따로'); q = await ap('DELETE'); assert.strictEqual(q.status, 403);
+  as = 'boss@example.com'; o = await one(); await call('PUT', '/api/proposals', { id, rev: o.p.rev, title: o.p.title, note: '설명', target: 'all' }); assert.strictEqual((await one()).ap.stale, false, '확인 대상만 바꾸면 승인 유지');
+  o = await one(); await call('PUT', '/api/proposals', { id, rev: o.p.rev, title: o.p.title, note: '고친 설명', target: 'all' }); assert.strictEqual((await one()).ap.stale, true, '내용이 바뀌면 다시 승인');
+  assert.strictEqual((await call('GET', '/api/proposals')).j.rows.find((x) => x.id === id).ap.stale, true);
+  as = 'kim@example.com'; q = await ap(); assert.ok(q.j.ok && !q.j.already); assert.strictEqual((await one()).ap.stale, false);
+  q = await ap('DELETE'); assert.ok(q.j.ok); assert.strictEqual((await one()).ap, null);
+  await ap(); as = 'boss@example.com'; q = await call('DELETE', `/api/proposals?id=${id}`); assert.ok(q.j.ok); assert.strictEqual(DB.raw.prepare('SELECT COUNT(*) AS n FROM proposal_approvals WHERE proposal_id = ?').get(id).n, 0);
+}
 console.log('proposal.test(양식·결재): 모두 통과');
