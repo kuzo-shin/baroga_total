@@ -1,4 +1,4 @@
-// [VERSION: proposal.js v1.1 - 2026-12-23 신제품 출시 양식(proposal_form.js)과 결재(승인·반려) / v1.0 - 2026-12-22 신규: 제안서·기획서 메뉴 — 운영팀 ERP(gontran_operations public/proposal.js v1.8)와 같은 화면·사용법을 바로가 디자인으로 옮김 (사용자 요청 2026-12-22)]
+// [VERSION: proposal.js v1.2 - 2026-12-23 양식 문서의 표지에 제목 / v1.1 - 2026-12-23 신제품 출시 양식(proposal_form.js)과 결재(승인·반려) / v1.0 - 2026-12-22 신규: 제안서·기획서 메뉴 — 운영팀 ERP(gontran_operations public/proposal.js v1.8)와 같은 화면·사용법을 바로가 디자인으로 옮김 (사용자 요청 2026-12-22)]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 제안서·기획서 (proposal.js)
 //  - 올리기: 메뉴 권한이 '수정'인 사람. 고치기·지우기: 올린 사람과 관리자. '조회' 계정은 보기·확인·코멘트만
@@ -11,7 +11,7 @@
 (function () {
   'use strict';
   const CSS = `
-.ppx { --ink:#1c1917; --ink2:#57534e; --line:#f5f5f4; --line2:#e7e5e4; --fill:#f5f5f4; --fill2:#fafaf9; --gc-yellow-soft:#fffbeb; --gc-black:#1c1917; --green:#047857; --rose:#be123c; --rose-bg:#fff1f2; color: var(--ink); }
+.ppx { --ink:#1c1917; --ink2:#57534e; --line:#f5f5f4; --line2:#e7e5e4; --fill:#f5f5f4; --fill2:#fafaf9; --gc-yellow-soft:#fffbeb; --gc-black:#1c1917; --green:#047857; --rose:#be123c; --rose-bg:#fff1f2; --pf-ac:#fbbf24; --pf-acs:#fff7e0; --pf-top:128px; color: var(--ink); }
 .ppx .hidden { display: none; } .ppx .sub { font-size: 12px; color: #78716c; font-weight: 400; } .ppx .grow { flex: 1; } .ppx .nw { white-space: nowrap; }
 .ppx h2 { font-size: 18px; font-weight: 800; } .ppx h3 { font-weight: 800; }
 .ppx .card { background: #fff; border: 1px solid var(--line2); border-radius: 16px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
@@ -194,7 +194,7 @@
         ${ed ? `<textarea class="pp-ta" id="ppEditTa" rows="3" maxlength="2000">${esc(c.text)}</textarea><div class="pp-row"><span class="sub">이전 코멘트 내역은 저장됩니다.</span><span class="grow"></span><button class="btn sm" data-cancel="1">취소</button><button class="btn sm pri" data-save="${c.id}">저장</button></div>` : `<div class="pp-cm-t">${nl(c.text)}</div>`}
         ${P.hist[c.id] ? histHtml(c) : ''}</li>`; };
     app.innerHTML = `<div class="card pp-one">
-      <div class="bar"><button class="btn" id="ppBack" aria-label="제안서 목록으로 돌아가기">‹ 뒤로가기</button><div class="pp-title"><h2 style="margin:0">${esc(p.title)}</h2><div class="sub">${esc(p.by_name)} · ${esc(when(p.created_at))} · 확인 대상 ${esc(targetLabel(p.target))}</div></div><span class="grow"></span>${F ? '<button class="btn" id="ppPrint">인쇄</button>' : ''}${p.can && P.canWrite ? '<button class="btn" id="ppEdit">수정</button><button class="btn pp-danger" id="ppDel">제안서 삭제</button>' : ''}</div>
+      <div class="bar"><button class="btn" id="ppBack" aria-label="제안서 목록으로 돌아가기">‹ 뒤로가기</button><div class="pp-title">${F ? '' : `<h2 style="margin:0">${esc(p.title)}</h2>`}<div class="sub">${esc(p.by_name)} · ${esc(when(p.created_at))} · 확인 대상 ${esc(targetLabel(p.target))}</div></div><span class="grow"></span>${F ? '<button class="btn" id="ppPrint">인쇄</button>' : ''}${p.can && P.canWrite ? '<button class="btn" id="ppEdit">수정</button><button class="btn pp-danger" id="ppDel">제안서 삭제</button>' : ''}</div>
       ${p.note ? `<div class="pp-note">${nl(p.note)}</div>` : ''}
       ${F ? '' : `<ol class="pp-steps" aria-label="이 화면에서 할 일"><li class="${j.files.length ? '' : 'off'}"><b>1</b>${f && !inlineOk(f) ? '파일을 내려받아 읽기' : '문서 읽기'}</li><li class="${myAck && !stale ? 'done' : ''}"><b>2</b>${myAck && !stale ? '확인함' : '[확인했습니다] 누르기'}</li><li><b>3</b>의견이 있으면 코멘트 남기기</li><li class="go"><button type="button" class="pp-link" id="ppGo">확인·코멘트로 이동</button></li></ol>`}
       <div class="pp-grid">
@@ -245,7 +245,7 @@
     const p = j ? j.p : null, F = j ? j.form : null;
     if (!P.staff.length) { try { const l = await A.api('/api/proposals'); P.staff = l.staff; P.files = l.files; P.limit = l.limit; } catch (e) { A.showErr(e); return; } }
     const back = () => (p ? openOne(p.id) : render(P.app)).catch(A.showErr);
-    window.ProposalForm.edit({ root: P.app, title: p ? p.title : '', data: F ? F.data : null, files: j ? j.files : [], staff: P.staff, author: p ? p.created_by : P.me, target: p ? p.target : 'all', signers: F ? F.signs.map((s) => s.email) : [], signed: F ? F.signs.filter((s) => s.verdict).length : 0,
+    window.ProposalForm.edit({ root: P.app, title: p ? p.title : '', data: F ? F.data : null, files: j ? j.files : [], staff: P.staff, author: p ? p.created_by : P.me, authorName: p ? p.by_name : ((P.staff.find((s) => s.email === P.me) || {}).name || ''), target: p ? p.target : 'all', signers: F ? F.signs.map((s) => s.email) : [], signed: F ? F.signs.filter((s) => s.verdict).length : 0,
       limit: P.limit, canFiles: P.files, comm: null, erp: erpSource, fileUrl, size, toast: A.toast, allNote: `권한 관리에 등록된 계정 모두(지금 ${P.staff.length}명). 이 메뉴를 숨긴 계정은 빠집니다. 나중에 등록한 계정도 대상이 됩니다.`,
       save: async (d) => (await A.api('/api/proposals', { method: 'PUT', body: Object.assign({ id: p ? p.id : undefined, rev: p ? p.rev : undefined, note: '' }, d) })).id,
       upload: async (id, f) => { const res = await fetch(`/api/proposals/${id}/files?name=${encodeURIComponent(f.name)}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': f.type }, body: f.blob }); let r = null; try { r = await res.json(); } catch (_) { /* 응답이 JSON 이 아님 */ } if (!res.ok || !r || !r.ok) throw new Error((r && r.error) || `HTTP ${res.status}`); },
