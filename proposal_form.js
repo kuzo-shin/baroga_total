@@ -1,4 +1,4 @@
-// [VERSION: proposal_form.js v1.1 - 2026-12-23 화면 새로 꾸밈: 항목 번호·작성 현황, 판단 고르기 카드, 사진 끌어다 놓기, 보는 화면에 요약 숫자·원가 구성·가격 막대·진행 순서 / v1.0 - 2026-12-23 신규: 제안서·기획서의 '신제품 출시 양식'. 바로가 ERP와 운영팀 ERP가 같은 파일을 씀 — 고치면 두 저장소에 똑같이 넣을 것]
+// [VERSION: proposal_form.js v1.2 - 2026-12-23 매장 매입가·시중 1개당 가격을 부가세 미포함으로 통일하고 이름 옆에 표시(매입원가 비율은 판매가도 부가세를 빼고 계산해 전과 같음) / proposal_form.js v1.1 - 2026-12-23 화면 새로 꾸밈: 항목 번호·작성 현황, 판단 고르기 카드, 사진 끌어다 놓기, 보는 화면에 요약 숫자·원가 구성·가격 막대·진행 순서 / v1.0 - 2026-12-23 신규: 제안서·기획서의 '신제품 출시 양식'. 바로가 ERP와 운영팀 ERP가 같은 파일을 씀 — 고치면 두 저장소에 똑같이 넣을 것]
 // ============================================================================
 // 신제품 출시 양식 (window.ProposalForm) — 쓰는 화면(edit), 보는 화면(view), 인쇄(print)
 //  - 원가표 계산은 바로가 ERP 제품단가의 'PK단위 원가표'와 같은 식(반올림 자리까지). 품목을 고르면 그때의 원가를 양식에 적어 두고, 이후 원가가 바뀌어도 그대로
@@ -60,6 +60,7 @@ body.pf-printing #pfPrint { display: block !important; page: pf; } #pfPrint .pf-
 
   // ---------- 계산 ----------
   // 원가표: 제품단가 'PK단위 원가표'와 같은 식. eaCost 를 직접 넣으면(세부를 모를 때) 그 값을 씀
+  const VAT = 1.1;
   function cost(c) {
     if (!c) return null;
     const v = (k) => n0(c[k]), be = v('batchEa'), pk = v('pkEa'), mat = v('mat'), lab = v('labor'), rel = v('rel'), gon = v('gontran'), fac = v('factor') || 1, fx = v('fixed'), cm = v('comm');
@@ -68,10 +69,11 @@ body.pf-printing #pfPrint { display: block !important; page: pf; } #pfPrint .pf-
     o.tot = o.pkMat != null && o.pkLab != null && o.pkFix != null ? o.pkMat + o.pkLab + o.pkFix : null;
     o.ea = o.tot != null ? R(o.tot / pk) : v('eaCost');
     o.mg = o.ea != null && rel ? rel - o.ea : null; o.mr = o.mg != null ? o.mg / rel : null; o.cr = o.ea != null && rel ? o.ea / rel : null;
-    o.buy = rel && cm != null ? R(rel * (1 + cm / 100) * 1.1) : null; o.br = o.buy != null && gon ? o.buy / gon : null;
+    o.buy = rel && cm != null ? R(rel * (1 + cm / 100)) : null; o.gonX = gon ? gon / VAT : null; o.br = o.buy != null && gon ? o.buy / o.gonX : null; // 매장 매입가는 부가세 미포함. 비율은 판매가도 부가세를 빼고 비교
     return o;
   }
-  const mkCalc = (r) => { const p = n0(r.p), q = n0(r.q), g = n0(r.g); return { ea: p != null && q ? p / q : null, g100: p != null && q && g ? p / q / g * 100 : null }; };
+  // 시중 판매가는 화면에 보이는 값(부가세 포함)을 넣고, 1개당·100g당은 부가세를 빼고 계산
+  const mkCalc = (r) => { const p = n0(r.p) == null ? null : n0(r.p) / VAT, q = n0(r.q), g = n0(r.g); return { ea: p != null && q ? p / q : null, g100: p != null && q && g ? p / q / g * 100 : null }; };
   const avg = (a) => { const x = a.filter((v) => v != null); return x.length ? x.reduce((s, v) => s + v, 0) / x.length : null; };
   const divG = (f) => n0(f.divG);
 
@@ -86,29 +88,29 @@ body.pf-printing #pfPrint { display: block !important; page: pf; } #pfPrint .pf-
   // 출고가 1개가 무엇으로 이루어지는지
   function stack(o) { if (!o || o.tot == null || !o.rel || o.mg == null || o.mg < 0) return ''; const p = [['원재료', o.pkMat, '#44403c'], ['인건비', o.pkLab, '#8a837d'], ['고정비', o.pkFix, '#c9c4bf'], ['예상 마진', o.rel * o.pk - o.tot, 'var(--ac)']], s = o.rel * o.pk;
     return `<h4>출고가의 구성</h4><div class="pf-stack" aria-hidden="true">${p.map((x) => `<i style="width:${(x[1] / s * 100).toFixed(2)}%;background:${x[2]}"></i>`).join('')}</div><div class="pf-leg">${p.map((x) => `<span><i style="background:${x[2]}"></i><span>${x[0]}</span> <b>${pct(x[1] / s)}</b></span>`).join('')}</div>`; }
-  const kpis = (f) => { const o = cost(f.cost); if (!o || o.ea == null || !o.rel) return ''; return `<div class="pf-kpis">${[['예상 마진율', pct(o.mr), 1], ['1개당 마진', won(o.mg)], ['1개당 생산원가', won(o.ea)], ['바로가 출고가', won(o.rel)], ['매장 매입가', won(o.buy)]].filter((x) => x[1] !== '-').map((x) => `<div class="pf-kpi${x[2] ? ' on' : ''}"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div>`; };
+  const kpis = (f) => { const o = cost(f.cost); if (!o || o.ea == null || !o.rel) return ''; return `<div class="pf-kpis">${[['예상 마진율', pct(o.mr), 1], ['1개당 마진', won(o.mg)], ['1개당 생산원가', won(o.ea)], ['바로가 출고가 (부가세 미포함)', won(o.rel)], ['매장 매입가 (부가세 미포함)', won(o.buy)]].filter((x) => x[1] !== '-').map((x) => `<div class="pf-kpi${x[2] ? ' on' : ''}"><span>${x[0].replace(' (', '<br>(')}</span><b>${x[1]}</b></div>`).join('')}</div>`; };
   const para = (s) => (String(s || '').trim() ? `<p>${u(String(s).trim())}</p>` : '');
   function costHtml(f) {
     const c = f.cost, o = cost(c); if (!c || (o.ea == null && !o.rel)) return '';
     const rows = [], add = (a, b, v, d, cls) => { if (v !== '-') rows.push([a, b, v, d || '', cls]); };
     add('1배합 기준', 'PK입수량', o.pk ? `${qty(o.pk)}개` : '-'); add('1배합 기준', '1배합 PK수', o.bpk ? `${qty(o.bpk)}PK` : '-', o.be && o.pk ? `${qty(o.be)}개 ÷ ${qty(o.pk)}개` : ''); add('1배합 기준', '원재료비용', won(o.mat)); add('1배합 기준', '인건비', won(o.lab), '공정별 작업 시간 × 분당 인건비');
     add('PK당 생산원가', '원재료', won(o.pkMat), `${won(o.mat)} ÷ ${qty(o.bpk)}PK`); add('PK당 생산원가', '인건비', won(o.pkLab), `${won(o.lab)} ÷ ${qty(o.bpk)}PK × ${qty(o.fac)}`); add('PK당 생산원가', '고정비', won(o.pkFix), o.pkFix != null ? `${won(o.rel * o.pk)} × ${pct(o.fx / 100)}` : '');
-    add('PK당 생산원가', '총생산원가', won(o.tot), '원재료 + 인건비 + 고정비', 'sum'); add('1개당', '총생산원가', won(o.ea), o.tot != null ? `${won(o.tot)} ÷ ${qty(o.pk)}개` : ''); add('1개당', '바로가 출고가', won(o.rel));
+    add('PK당 생산원가', '총생산원가', won(o.tot), '원재료 + 인건비 + 고정비', 'sum'); add('1개당', '총생산원가', won(o.ea), o.tot != null ? `${won(o.tot)} ÷ ${qty(o.pk)}개` : ''); add('1개당', '바로가 출고가 (부가세 미포함)', won(o.rel));
     add('1개당', '예상 마진', o.mg == null ? '-' : `${won(o.mg)} (${pct(o.mr)})`, o.mg == null ? '' : `${won(o.rel)} - ${won(o.ea)}`, 'sum'); add('출고가 대비', '생산원가 비율', pct(o.cr));
-    add('매장 마진', '매장 매입가 (부가세 포함)', won(o.buy), o.buy != null ? `출고가 + 수수료 ${qty(o.cm)}% + 부가세` : ''); add('매장 마진', '곤트란 판매가', won(o.gon)); add('매장 마진', '매입원가 비율', pct(o.br), o.br != null ? `${won(o.buy)} ÷ ${won(o.gon)}` : '');
-    return `${stack(o)}<h4>PK단위 원가표</h4><p class="pf-note">${c.src === 'erp' ? `바로가 ERP 제품단가의 ${esc(c.at || '')} 원가입니다.` : '작성자가 직접 넣은 값입니다.'} 부가세 제외(매장 매입가만 포함).</p>${tbl([['구분'], ['항목'], [u(c.name || '신제품'), 1], ['계산']], rows.map((r, i) => { const first = !i || rows[i - 1][0] !== r[0], n = rows.filter((x) => x[0] === r[0]).length; return `<tr${r[4] ? ` class="${r[4]}"` : ''}>${first ? `<td class="g" rowspan="${n}">${r[0]}</td>` : ''}<td>${r[1]}</td><td class="r">${r[2]}</td><td class="c">${r[3]}</td></tr>`; }))}`;
+    add('매장 마진', '매장 매입가 (부가세 미포함)', won(o.buy), o.buy != null ? `출고가 + 수수료 ${qty(o.cm)}%` : ''); add('매장 마진', '곤트란 판매가 (부가세 포함)', won(o.gon), o.gonX != null ? `부가세를 빼면 ${won(o.gonX)}` : ''); add('매장 마진', '매입원가 비율', pct(o.br), o.br != null ? `${won(o.buy)} ÷ ${won(o.gonX)}` : '');
+    return `${stack(o)}<h4>PK단위 원가표</h4><p class="pf-note">${c.src === 'erp' ? `바로가 ERP 제품단가의 ${esc(c.at || '')} 원가입니다.` : '작성자가 직접 넣은 값입니다.'} 금액은 모두 부가세 미포함이고, 곤트란 판매가만 부가세 포함입니다.</p>${tbl([['구분'], ['항목'], [u(c.name || '신제품'), 1], ['계산']], rows.map((r, i) => { const first = !i || rows[i - 1][0] !== r[0], n = rows.filter((x) => x[0] === r[0]).length; return `<tr${r[4] ? ` class="${r[4]}"` : ''}>${first ? `<td class="g" rowspan="${n}">${r[0]}</td>` : ''}<td>${r[1]}</td><td class="r">${r[2]}</td><td class="c">${r[3]}</td></tr>`; }))}`;
   }
   function cmpHtml(f) {
     const l = (f.cmp || []).filter((c) => c && c.name), o0 = cost(f.cost); if (!l.length || !o0 || o0.ea == null) return '';
     const all = [[f.cost.name || '신제품', o0], ...l.map((c) => [c.name, cost(c)])], row = (t, g) => tr([t, ...all.map(([, o]) => [g(o)])]);
-    return `<h4>기존 제품과 비교</h4>${all.every(([, o]) => o.mr != null && o.mr >= 0) ? `<p class="pf-note">예상 마진율</p>${bars(all.map(([n, o], i) => ({ n: u(n), v: o.mr, t: pct(o.mr), on: !i })))}` : ''}${tbl([['1개 기준'], ...all.map(([n]) => [u(n), 1])], [row('총생산원가', (o) => won(o.ea)), row('바로가 출고가', (o) => won(o.rel)), row('예상 마진', (o) => won(o.mg)), row('예상 마진율', (o) => pct(o.mr)), row('매장 매입가 (부가세 포함)', (o) => won(o.buy)), row('곤트란 판매가', (o) => won(o.gon)), row('매입원가 비율', (o) => pct(o.br))])}`;
+    return `<h4>기존 제품과 비교</h4>${all.every(([, o]) => o.mr != null && o.mr >= 0) ? `<p class="pf-note">예상 마진율</p>${bars(all.map(([n, o], i) => ({ n: u(n), v: o.mr, t: pct(o.mr), on: !i })))}` : ''}${tbl([['1개 기준'], ...all.map(([n]) => [u(n), 1])], [row('총생산원가', (o) => won(o.ea)), row('바로가 출고가 (부가세 미포함)', (o) => won(o.rel)), row('예상 마진', (o) => won(o.mg)), row('예상 마진율', (o) => pct(o.mr)), row('매장 매입가 (부가세 미포함)', (o) => won(o.buy)), row('곤트란 판매가 (부가세 포함)', (o) => won(o.gon)), row('매입원가 비율', (o) => pct(o.br))])}`;
   }
   const mixSum = (f) => some(f.mix).reduce((s, r) => s + (n0(r.kg) || 0), 0);
   function mixHtml(f) { const l = some(f.mix); return l.length ? tbl([['1배합 투입'], ['중량', 1], ['비고']], [...l.map((r) => tr([u(r.n), [n0(r.kg) == null ? '-' : `${qty(n0(r.kg))}kg`], u(r.memo)])), tr(['합계', [`${qty(mixSum(f))}kg`], ''], 'sum')]) : ''; }
   function mkHtml(f) {
     const l = some(f.mk); if (!l.length) return ''; const c = l.map(mkCalc), ea = avg(c.map((x) => x.ea)), g = avg(c.map((x) => x.g100)), o = cost(f.cost), w = divG(f), own = o && o.buy != null;
     const diff = own && ea ? (o.buy - ea) / ea : null;
-    return `${ea != null ? `<p><b>${l.length}개 제품의 1개당 평균 판매가는 ${won(ea)}입니다.</b>${diff != null ? ` 매장 매입가 ${won(o.buy)}은 이보다 ${pct(Math.abs(diff))} ${diff > 0 ? '높습니다' : '낮습니다'}.` : ''}</p><p class="pf-note">1개당 판매가</p>${bars([...l.map((r, i) => ({ n: u(r.n), v: c[i].ea, t: won(c[i].ea) })), ...(own ? [{ n: '우리 제품 (매장 매입가)', v: o.buy, t: won(o.buy), on: 1 }] : [])])}` : ''}${tbl([['제품 (판매처)'], ['묶음', 1], ['판매가', 1], ['1개당', 1], ['100g당', 1]], [
+    return `${ea != null ? `<p><b>${l.length}개 제품의 1개당 평균 판매가는 ${won(ea)}입니다 (부가세 미포함).</b>${diff != null ? ` 매장 매입가 ${won(o.buy)}은 이보다 ${pct(Math.abs(diff))} ${diff > 0 ? '높습니다' : '낮습니다'}.` : ''}</p><p class="pf-note">1개당 판매가 (부가세 미포함)</p>${bars([...l.map((r, i) => ({ n: u(r.n), v: c[i].ea, t: won(c[i].ea) })), ...(own ? [{ n: '우리 제품 (매장 매입가)', v: o.buy, t: won(o.buy), on: 1 }] : [])])}` : ''}${tbl([['제품 (판매처)'], ['묶음', 1], ['판매가 (부가세 포함)', 1], ['1개당 (부가세 미포함)', 1], ['100g당 (부가세 미포함)', 1]], [
       ...l.map((r, i) => { const url = /^https?:\/\//i.test(r.url || '') ? r.url : ''; return tr([url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${u(r.n || url)}</a>` : u(r.n), [`${n0(r.g) != null ? `${qty(n0(r.g))}g × ` : ''}${n0(r.q) != null ? `${qty(n0(r.q))}개` : '-'}`], [won(n0(r.p))], [won(c[i].ea)], [won(c[i].g100)]]); }),
       tr(['평균', [''], [''], [won(ea)], [won(g)]], 'sum'), ...(own ? [tr(['우리 제품 (매장 매입가)', [w ? `${qty(w)}g` : ''], [''], [won(o.buy)], [won(w ? o.buy / w * 100 : null)]], 'own')] : [])])}${f.mkDate ? `<p class="pf-note">${esc(f.mkDate)} 판매가 기준</p>` : ''}`;
   }
@@ -149,10 +151,10 @@ body.pf-printing #pfPrint { display: block !important; page: pf; } #pfPrint .pf-
   }
 
   // ---------- 쓰는 화면 ----------
-  const MANF = [['name', '제품명', 't'], ['batchEa', '1배합 생산 개수'], ['pkEa', '1PK 입수량'], ['mat', '1배합 원재료비 (원)'], ['labor', '1배합 인건비 (원)'], ['factor', '인건비 보정계수'], ['fixed', '고정비 비율 (%)'], ['eaCost', '1개당 총생산원가 (세부를 모를 때만)'], ['rel', '바로가 출고가 1개 (원)'], ['comm', '매장 수수료 (%)'], ['gontran', '곤트란 판매가 (원)']];
+  const MANF = [['name', '제품명', 't'], ['batchEa', '1배합 생산 개수'], ['pkEa', '1PK 입수량'], ['mat', '1배합 원재료비 (원)'], ['labor', '1배합 인건비 (원)'], ['factor', '인건비 보정계수'], ['fixed', '고정비 비율 (%)'], ['eaCost', '1개당 총생산원가 (세부를 모를 때만)'], ['rel', '바로가 출고가 1개 (원, 부가세 미포함)'], ['comm', '매장 수수료 (%)'], ['gontran', '곤트란 판매가 (원, 부가세 포함)']];
   const TABLES = { // 칸: [열쇠, 이름, 종류(t 글자·n 숫자·c 계산), 너비]
     mix: { cols: [['n', '재료', 't', 40], ['kg', '중량 (kg)', 'n', 20], ['memo', '비고', 't', 40]], add: '재료 추가' },
-    mk: { wide: 1, cols: [['n', '제품 (판매처)', 't', 24], ['url', '상품 주소 (선택)', 't', 20], ['g', '1개 중량 (g)', 'n', 11], ['q', '묶음 개수', 'n', 11], ['p', '판매가 (원)', 'n', 12], ['ea', '1개당', 'c', 10], ['g100', '100g당', 'c', 10]], add: '제품 추가' },
+    mk: { wide: 1, cols: [['n', '제품 (판매처)', 't', 24], ['url', '상품 주소 (선택)', 't', 20], ['g', '1개 중량 (g)', 'n', 11], ['q', '묶음 개수', 'n', 11], ['p', '판매가 (원, 부가세 포함)', 'n', 12], ['ea', '1개당 (부가세 미포함)', 'c', 10], ['g100', '100g당 (부가세 미포함)', 'c', 10]], add: '제품 추가' },
     dm: { cols: [['n', '매장', 't', 44], ['q', '판매 개수', 'n', 24], ['p', '평균 결제 단가 (원)', 'n', 28]], add: '매장 추가' },
     risk: { cols: [['n', '위험', 't', 28], ['t', '내용과 대응', 'a', 72]], add: '위험 추가' }, crit: { cols: [['n', '항목', 't', 28], ['t', '기준', 't', 72]], add: '기준 추가' },
   };
@@ -178,7 +180,7 @@ body.pf-printing #pfPrint { display: block !important; page: pf; } #pfPrint .pf-
         ${erp ? `<div class="pf-cks" style="margin-bottom:8px"><span class="sub"><span data-noi18n>${esc(c.at)}</span> 원가로 고정했습니다.</span>${o.erp ? '<button type="button" class="btn sm" id="pfRe">원가 다시 불러오기</button><button type="button" class="btn sm" id="pfMix">레시피에서 배합 불러오기</button>' : ''}<button type="button" class="btn sm" id="pfClr">원가 비우기</button></div>` : `${o.erp ? '<div class="sub" style="margin-bottom:8px">제품단가에 아직 없는 제품이면 아래 칸에 직접 넣으세요.</div>' : ''}${man('cost')}`}
         <div class="pf-doc" data-out="cost"></div>
         <div class="pf-subh">비교할 기존 제품 (3개까지)</div>
-        ${(F.cmp || []).map((x, i) => `<div style="border-top:1px solid var(--line2);padding-top:10px;margin-bottom:6px">${x.src === 'erp' ? `<div class="pf-cks"><b data-noi18n>${esc(x.name)}</b><span class="sub" data-noi18n>${esc(x.at)}</span>` : `<div class="pf-g">${[['name', '제품명', 't'], ['eaCost', '1개당 총생산원가 (원)', 'n'], ['rel', '바로가 출고가 1개 (원)', 'n'], ['comm', '매장 수수료 (%)', 'n'], ['gontran', '곤트란 판매가 (원)', 'n']].map(([a, l, t]) => fld(`cmp.${i}.${a}`, l, t)).join('')}</div><div>`}<button type="button" class="pf-x" data-rm="cmp.${i}">빼기</button></div></div>`).join('')}
+        ${(F.cmp || []).map((x, i) => `<div style="border-top:1px solid var(--line2);padding-top:10px;margin-bottom:6px">${x.src === 'erp' ? `<div class="pf-cks"><b data-noi18n>${esc(x.name)}</b><span class="sub" data-noi18n>${esc(x.at)}</span>` : `<div class="pf-g">${[['name', '제품명', 't'], ['eaCost', '1개당 총생산원가 (원)', 'n'], ['rel', '바로가 출고가 1개 (원, 부가세 미포함)', 'n'], ['comm', '매장 수수료 (%)', 'n'], ['gontran', '곤트란 판매가 (원, 부가세 포함)', 'n']].map(([a, l, t]) => fld(`cmp.${i}.${a}`, l, t)).join('')}</div><div>`}<button type="button" class="pf-x" data-rm="cmp.${i}">빼기</button></div></div>`).join('')}
         ${(F.cmp || []).length < 3 ? (o.erp ? `<div class="pf-f">${sel('pfCmp', '', '비교할 품목 추가')}</div>` : '<button type="button" class="pf-add" id="pfCmpM">비교 제품 추가</button>') : ''}<div class="pf-doc" data-out="cmp"></div>`; };
     const urls = new Map(), urlOf = (f) => { if (!urls.has(f)) urls.set(f, URL.createObjectURL(f.blob)); return urls.get(f); };
     const frow = (f, src, at) => `<li><div class="th">${isImg(f.type) ? `<img src="${esc(src)}" alt="">` : esc(extOf(f.name).toUpperCase())}</div><div class="nm" title="${esc(f.name)}" data-noi18n>${esc(f.name)}</div><div class="ft"><span>${o.size(f.size)}</span><button type="button" class="pf-x" ${at}>빼기</button></div></li>`;
@@ -210,7 +212,7 @@ body.pf-printing #pfPrint { display: block !important; page: pf; } #pfPrint .pf-
     const mark = () => { dirty = true; prog(); }, prog = () => { const d = SEC.map((s) => s[2]()), n = d.filter(Boolean).length; $$('.pf-nav button').forEach((b, i) => { b.classList.toggle('done', d[i]); b.firstElementChild.textContent = d[i] ? '✓' : i + 1; }); $('#pfCnt').textContent = `${SEC.length}개 항목 중 ${n}개 작성`; $('#pfPg').style.width = `${n / SEC.length * 100}%`; }, out = (k, h) => { const e = root.querySelector(`[data-out="${k}"]`); if (e) e.innerHTML = h; };
     const calc = () => { prog(); out('kpi', kpis(F)); out('cost', costHtml(F)); out('cmp', cmpHtml(F)); out('mixsum', mixSum(F) ? `합계 ${qty(mixSum(F))}kg` : '');
       (F.mk || []).forEach((r, i) => { const c = mkCalc(r); [['ea', c.ea], ['g100', c.g100]].forEach(([k, v]) => { const e = root.querySelector(`[data-calc="mk.${i}.${k}"]`); if (e) e.textContent = won(v); }); });
-      const a = avg(some(F.mk).map((r) => mkCalc(r).ea)); out('mkavg', a != null ? `1개당 평균 ${won(a)}` : ''); };
+      const a = avg(some(F.mk).map((r) => mkCalc(r).ea)); out('mkavg', a != null ? `1개당 평균 ${won(a)} (부가세 미포함)` : ''); };
     const box2 = { cost: costEd, bgT: free }; const redraw = (k) => { root.querySelector(`[data-box="${k}"]`).innerHTML = (box2[k] || (() => table(k)))(); if (k === 'cost') bindCost(); calc(); };
     const put = (k, v) => { set(F, k, v); const e = root.querySelector(`[data-k="${k}"]`); if (e) e.value = v == null ? '' : e.dataset.n ? comma(v) : v; };
     const loadMix = (code, ask) => { const m = o.erp && o.erp.mix(code); if (!m || !m.mix.length) { if (ask) o.toast('이 품목의 레시피를 찾지 못했습니다', true); return; } if (ask && some(F.mix).length && !window.confirm('지금 적은 배합을 레시피의 배합으로 바꿀까요?')) return; F.mix = m.mix; if (m.divG) put('divG', m.divG); redraw('mix'); mark(); };
