@@ -1,4 +1,4 @@
-// [VERSION: proposal_form.js(서버) v1.0 - 2026-12-23 신규: 신제품 출시 양식 저장 + 결재(승인·반려). 바로가 ERP와 운영팀 ERP가 같은 파일을 씀 — 고치면 두 저장소에 똑같이 넣을 것]
+// [VERSION: proposal_form.js(서버) v1.1 - 2026-12-23 결재를 양식이 아닌 일반 제안서에도 씀(결재자를 고른 문서만) / proposal_form.js(서버) v1.0 - 2026-12-23 신규: 신제품 출시 양식 저장 + 결재(승인·반려). 바로가 ERP와 운영팀 ERP가 같은 파일을 씀 — 고치면 두 저장소에 똑같이 넣을 것]
 // ============================================================================
 // 제안서 메뉴의 '신제품 출시 양식' (proposal.js 가 불러 씀)
 //  - 양식 내용은 JSON 한 덩어리(proposal_forms). 화면이 계산에 쓰는 값만 담고, 원가는 저장할 때의 값으로 고정됨
@@ -42,17 +42,17 @@ export function formStore({ DB, fail, nowKst, email, log }) {
   ];
   return {
     resetStmts,
-    // 목록용: { 제안서 번호: 결재 줄들 } (양식인 제안서만)
+    // 목록용: { 제안서 번호: { kind(양식이 아니면 null), signs } } — 양식이거나 결재자가 있는 제안서만
     async all() {
       const [f, s] = await Promise.all([DB.prepare('SELECT proposal_id, kind FROM proposal_forms').all(), DB.prepare('SELECT proposal_id, email, verdict FROM proposal_signs ORDER BY ord').all()]);
-      const o = {}; f.results.forEach((x) => { o[x.proposal_id] = { kind: x.kind, signs: [] }; }); s.results.forEach((x) => { if (o[x.proposal_id]) o[x.proposal_id].signs.push(x); });
+      const o = {}; f.results.forEach((x) => { o[x.proposal_id] = { kind: x.kind, signs: [] }; }); s.results.forEach((x) => { (o[x.proposal_id] || (o[x.proposal_id] = { kind: null, signs: [] })).signs.push(x); });
       return o;
     },
     async one(pid) {
       const [f, s, l] = await Promise.all([DB.prepare('SELECT kind, data FROM proposal_forms WHERE proposal_id = ?').bind(pid).first(),
         DB.prepare('SELECT email, verdict, memo, at FROM proposal_signs WHERE proposal_id = ? ORDER BY ord').bind(pid).all(), DB.prepare('SELECT email, verdict, memo, at FROM proposal_sign_log WHERE proposal_id = ? ORDER BY id').bind(pid).all()]);
-      if (!f) return null;
-      return { kind: f.kind, data: JSON.parse(f.data), raw: f.data, signs: s.results, log: l.results, state: signState(s.results) };
+      if (!f && !s.results.length && !l.results.length) return null;
+      return { kind: f ? f.kind : null, data: f ? JSON.parse(f.data) : null, raw: f ? f.data : null, signs: s.results, log: l.results, state: signState(s.results) };
     },
     // 결재자 명단 검사. known = 고를 수 있는 이메일, author = 작성자(본인은 결재할 수 없음)
     signers(list, known, author) {
@@ -68,7 +68,7 @@ export function formStore({ DB, fail, nowKst, email, log }) {
     saveStmts(pid, form, signers, changed, at) {
       const keep = signers.length ? ` AND email NOT IN (${signers.map(() => '?').join(', ')})` : '';
       return [
-        DB.prepare('INSERT INTO proposal_forms (proposal_id, kind, data) VALUES (?, ?, ?) ON CONFLICT(proposal_id) DO UPDATE SET data = excluded.data').bind(pid, form.kind, form.data),
+        ...(form ? [DB.prepare('INSERT INTO proposal_forms (proposal_id, kind, data) VALUES (?, ?, ?) ON CONFLICT(proposal_id) DO UPDATE SET data = excluded.data').bind(pid, form.kind, form.data)] : []),
         ...(changed ? resetStmts(pid, at) : []),
         DB.prepare(`DELETE FROM proposal_signs WHERE proposal_id = ?${keep}`).bind(pid, ...signers),
         ...signers.map((e, i) => DB.prepare('INSERT INTO proposal_signs (proposal_id, email, ord) VALUES (?, ?, ?) ON CONFLICT(proposal_id, email) DO UPDATE SET ord = excluded.ord').bind(pid, e, i)),

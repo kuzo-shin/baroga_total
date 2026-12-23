@@ -1,4 +1,4 @@
-// [VERSION: cloud/src/proposal.js v1.1 - 2026-12-23 신제품 출시 양식과 결재(승인·반려, cloud/src/proposal_form.js) / v1.0 - 2026-12-22 신규: 제안서·기획서 — 운영팀 ERP(gontran_operations src/proposal.js v1.2)를 바로가 서버 틀에 맞춰 옮김 (사용자 요청 2026-12-22)]
+// [VERSION: cloud/src/proposal.js v1.3 - 2026-12-23 일반 제안서에도 결재자를 고를 수 있음. 대표 승인 단추는 뺌 / cloud/src/proposal.js v1.1 - 2026-12-23 신제품 출시 양식과 결재(승인·반려, cloud/src/proposal_form.js) / v1.0 - 2026-12-22 신규: 제안서·기획서 — 운영팀 ERP(gontran_operations src/proposal.js v1.2)를 바로가 서버 틀에 맞춰 옮김 (사용자 요청 2026-12-22)]
 // ============================================================================
 // 제안서·기획서 (/api/proposals)
 //  - 올리기: 메뉴 권한이 '수정'인 사람. 제목·설명·확인 대상·파일을 고치거나 지우는 것은 올린 사람과 관리자만
@@ -84,8 +84,8 @@ export async function handleProposal(ctx) {
     const staff = staffOf(all), name = {}; all.forEach((s) => { name[s.email] = s.name; });
     const rows = ps.results.map((r) => {
       const o = rowOut(r), tg = targetsOf(o.target, staff), acks = aBy[r.id] || [], ackSet = new Set(acks.map((a) => a.email)), my = acks.find((a) => a.email === me.email);
-      const fr = fm[r.id], st = fr ? signState(fr.signs) : null, mySign = fr && fr.signs.find((x) => x.email === me.email);
-      return Object.assign(o, { form: fr ? { kind: fr.kind, state: st, need: fr.signs.length, done: fr.signs.filter((x) => x.verdict).length, todo: !!(mySign && !mySign.verdict) } : null, by_name: name[r.created_by] || r.created_by, files: fBy[r.id] || [], need: tg.length, done: tg.filter((t) => ackSet.has(t.email)).length, comments: cBy[r.id] || 0,
+      const fr = fm[r.id], isForm = !!(fr && fr.kind), st = fr && (isForm || fr.signs.length) ? signState(fr.signs) : null, mySign = fr && fr.signs.find((x) => x.email === me.email);
+      return Object.assign(o, { form: isForm ? { kind: fr.kind } : null, sign: st ? { state: st, need: fr.signs.length, done: fr.signs.filter((x) => x.verdict).length, todo: !!(mySign && !mySign.verdict) } : null, by_name: name[r.created_by] || r.created_by, files: fBy[r.id] || [], need: tg.length, done: tg.filter((t) => ackSet.has(t.email)).length, comments: cBy[r.id] || 0,
         me: { target: st !== 'draft' && tg.some((t) => t.email === me.email), at: my ? my.at : null, stale: !!(my && o.files_at > my.at) } });
     });
     return json({ ok: true, admin: isAdmin, level, rows, staff, me: me.email, files: !!env.PHOTOS, limit: { files: LIMIT.files, mb: LIMIT.fileBytes / 1048576 } });
@@ -109,7 +109,8 @@ export async function handleProposal(ctx) {
     const staff = staffOf(staffAll), o = rowOut(p), tg = targetsOf(o.target, staff), ackSet = new Set(as.results.map((a) => a.email));
     const hBy = {}; hs.results.forEach((h) => { (hBy[h.comment_id] || (hBy[h.comment_id] = [])).push({ text: h.text, at: h.at }); });
     return json({ ok: true, admin: isAdmin, level, p: Object.assign(o, { by_name: name[p.created_by] || p.created_by }), files: fs.results.map(fileOut),
-      form: fm ? { kind: fm.kind, data: fm.data, state: fm.state, signs: fm.signs.map((x) => ({ email: x.email, name: name[x.email] || x.email, verdict: x.verdict, memo: x.memo || '', at: x.at })), log: fm.log.map((x) => ({ name: name[x.email] || x.email, verdict: x.verdict, memo: x.memo || '', at: x.at })) } : null,
+      form: fm && fm.kind ? { kind: fm.kind, data: fm.data } : null,
+      sign: fm && (fm.kind || fm.signs.length || fm.log.length) ? { state: fm.kind || fm.signs.length ? fm.state : null, signs: fm.signs.map((x) => ({ email: x.email, name: name[x.email] || x.email, verdict: x.verdict, memo: x.memo || '', at: x.at })), log: fm.log.map((x) => ({ name: name[x.email] || x.email, verdict: x.verdict, memo: x.memo || '', at: x.at })) } : null,
       acks: as.results.map((a) => ({ email: a.email, name: name[a.email] || a.email, at: a.at, stale: o.files_at > a.at, target: tg.some((t) => t.email === a.email) })),
       pending: tg.filter((t) => !ackSet.has(t.email)).map((t) => ({ email: t.email, name: t.name })),
       // 지운 코멘트는 내용 없이 줄만 남김(이력은 쓴 사람과 관리자만)
@@ -132,26 +133,26 @@ export async function handleProposal(ctx) {
       if (!list.length) throw fail(400, '확인 대상을 한 명 이상 고르거나 전체로 두세요');
       target = JSON.stringify(list);
     } else if (b.target !== 'all' && b.target != null) throw fail(400, '확인 대상이 올바르지 않습니다');
-    const at = nowKst(), signersOf = async (author) => (form ? forms.signers(b.signers, new Set((await staffList()).map((s) => s.email)), author) : []);
+    const at = nowKst(), signersOf = async (author) => forms.signers(b.signers, new Set((await staffList()).map((s) => s.email)), author);
     if (b.id == null) {
       const sg = await signersOf(me.email);
       const r = await DB.prepare('INSERT INTO proposals (title, note, target, rev, files_at, created_by, created_at, updated_by, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?) RETURNING id').bind(title, note, target, at, me.email, at, me.email, at).first();
       await log('proposal.create', `proposal|${r.id}`, null, { title, target: target === 'all' ? '전체' : JSON.parse(target).length + '명' }).run();
-      if (form) await DB.batch(forms.saveStmts(r.id, form, sg, false, at));
+      if (form || sg.length) await DB.batch(forms.saveStmts(r.id, form, sg, false, at));
       return json({ ok: true, id: r.id, rev: 1 });
     }
     const id = Number(b.id), cur = await DB.prepare('SELECT * FROM proposals WHERE id = ?').bind(id).first();
     if (!cur) throw fail(404, '없는 제안서입니다');
     if (!mine(cur)) throw fail(403, '제안서는 올린 사람과 관리자만 고칠 수 있습니다');
     if (Number(b.rev) !== cur.rev) throw fail(409, '다른 사람이 먼저 고쳤습니다. 닫고 다시 열어 주세요');
-    const oldForm = await forms.one(id);
+    const old = await forms.one(id), oldForm = old && old.kind ? old : null, oldSigns = old ? old.signs : [];
     if (!!oldForm !== !!form) throw fail(400, oldForm ? '신제품 출시 양식은 양식 화면에서 고쳐 주세요' : '올린 제안서를 양식으로 바꿀 수는 없습니다');
-    const sg = await signersOf(cur.created_by), changed = !!form && (form.data !== oldForm.raw || title !== cur.title); // 내용이 바뀌면 결재를 다시 받고, 이미 한 확인은 '바뀜'으로 보임
+    const sg = b.signers === undefined ? oldSigns.map((x) => x.email) : await signersOf(cur.created_by), changed = title !== cur.title || (form ? form.data !== oldForm.raw : note !== (cur.note || '')); // 내용이 바뀌면 결재를 다시 받고, 이미 한 확인은 '바뀜'으로 보임
     await DB.batch([
       DB.prepare('UPDATE proposals SET title = ?, note = ?, target = ?, rev = rev + 1, updated_by = ?, updated_at = ? WHERE id = ?').bind(title, note, target, me.email, at, id),
-      ...(form ? forms.saveStmts(id, form, sg, changed, at) : []),
-      ...(changed ? [DB.prepare('UPDATE proposals SET files_at = ? WHERE id = ?').bind(at, id)] : []),
-      log('proposal.update', `proposal|${id}`, { title: cur.title, note: cur.note || '', target: cur.target, ...(changed ? { form: oldForm.raw, signs: oldForm.signs } : {}) }, { title, note, target }),
+      ...(form || sg.length || oldSigns.length ? forms.saveStmts(id, form, sg, changed, at) : []),
+      ...(form && changed ? [DB.prepare('UPDATE proposals SET files_at = ? WHERE id = ?').bind(at, id)] : []),
+      log('proposal.update', `proposal|${id}`, { title: cur.title, note: cur.note || '', target: cur.target, ...(form && changed ? { form: oldForm.raw } : {}), ...(changed && oldSigns.length ? { signs: oldSigns } : {}) }, { title, note, target }),
     ]);
     return json({ ok: true, id, rev: cur.rev + 1 });
   }
