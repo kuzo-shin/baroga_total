@@ -1,4 +1,4 @@
-// [VERSION: proposal.js v1.2 - 2026-12-23 양식 문서의 표지에 제목 / v1.1 - 2026-12-23 신제품 출시 양식(proposal_form.js)과 결재(승인·반려) / v1.0 - 2026-12-22 신규: 제안서·기획서 메뉴 — 운영팀 ERP(gontran_operations public/proposal.js v1.8)와 같은 화면·사용법을 바로가 디자인으로 옮김 (사용자 요청 2026-12-22)]
+// [VERSION: proposal.js v1.3 - 2026-12-23 단추 이름: 제안서 작성 · 신제품 출시 양식 작성 / v1.2 - 2026-12-23 양식 문서의 표지에 제목 / v1.1 - 2026-12-23 신제품 출시 양식(proposal_form.js)과 결재(승인·반려) / v1.0 - 2026-12-22 신규: 제안서·기획서 메뉴 — 운영팀 ERP(gontran_operations public/proposal.js v1.8)와 같은 화면·사용법을 바로가 디자인으로 옮김 (사용자 요청 2026-12-22)]
 // ============================================================================
 // 바로가 공장 통합 관리 시스템 - 제안서·기획서 (proposal.js)
 //  - 올리기: 메뉴 권한이 '수정'인 사람. 고치기·지우기: 올린 사람과 관리자. '조회' 계정은 보기·확인·코멘트만
@@ -148,7 +148,7 @@
     const stOf = (r) => (r.form && r.form.todo ? SIGN : r.me.at ? (r.me.stale ? `<span class="jchip warn">${r.form ? '확인 후 내용이 바뀜' : '확인 후 파일이 바뀜'}</span>` : '<span class="jchip ok">확인함</span>') : r.me.target ? '<span class="jchip bad">확인 필요</span>' : '<span class="sub">대상 아님</span>');
     const card = (r) => `<li><button type="button" class="pp-card" data-id="${r.id}"><span class="pp-card-h"><b class="pp-tt">${esc(r.title)}</b>${stOf(r)}</span><span class="pp-card-m">${formChip(r)}${r.files.length ? `<span class="pp-fchip">${esc([...new Set(r.files.map((f) => kindOf(f)))].join(' · '))} ${r.files.length}개</span>` : r.form ? '' : '<span class="sub">파일 없음</span>'}<span class="sub">${esc(r.by_name)} · ${esc(when(r.created_at).slice(0, 10))}</span></span><span class="pp-card-f"><span>확인 대상 ${esc(targetLabel(r.target))}</span><span>확인 <b>${r.done}</b> / ${r.need}명</span><span>코멘트 ${r.comments || 0}</span></span></button></li>`;
     app.innerHTML = `<div class="card">
-      <div class="bar"><div><h2 style="margin:0">제안서·기획서</h2><div class="sub">제안서를 올리고, 확인 동의와 코멘트를 받습니다. 누가 확인했는지와 코멘트는 로그인한 모두가 봅니다.</div></div><span class="grow"></span>${P.canWrite ? '<button class="btn" id="ppNewForm">신제품 출시 양식 쓰기</button><button class="btn pri" id="ppNew">제안서 올리기</button>' : ''}</div>
+      <div class="bar"><div><h2 style="margin:0">제안서·기획서</h2><div class="sub">제안서를 올리고, 확인 동의와 코멘트를 받습니다. 누가 확인했는지와 코멘트는 로그인한 모두가 봅니다.</div></div><span class="grow"></span>${P.canWrite ? '<button class="btn" id="ppNewForm">신제품 출시 양식 작성</button><button class="btn pri" id="ppNew">제안서 작성</button>' : ''}</div>
       ${sign.length ? `<div class="pp-todo"><b>내가 결재할 문서 ${sign.length}건</b><span class="sub">${esc(sign.slice(0, 3).map((r) => r.title).join(' · '))}${sign.length > 3 ? ' 외' : ''}</span></div>` : ''}
       ${todo.length ? `<div class="pp-todo"><b>내가 확인할 제안서 ${todo.length}건</b><span class="sub">${esc(todo.slice(0, 3).map((r) => r.title).join(' · '))}${todo.length > 3 ? ' 외' : ''}</span></div>` : ''}
       ${P.rows.length ? `<ul class="pp-cards">${P.rows.map(card).join('')}</ul><div class="tbl-wrap pp-wide"><table class="t pp-t"><thead><tr><th>제목</th><th>올린 사람</th><th>올린 날</th><th>확인 대상</th><th>확인</th><th>코멘트</th><th>내 상태</th></tr></thead><tbody>${P.rows.map(row).join('')}</tbody></table></div>` : '<div class="jempty">아직 올린 제안서가 없습니다.</div>'}
@@ -240,7 +240,7 @@
   }
   const histHtml = (c) => `<ol class="pp-hist" aria-label="이전 내용">${(c.hist || []).slice().reverse().map((h) => `<li><span class="sub">${esc(when(h.at))}에 쓴 내용</span><div>${nl(h.text)}</div></li>`).join('')}</ol>`;
 
-  // ---------- 신제품 출시 양식 쓰기 · 고치기 (proposal_form.js) ----------
+  // ---------- 신제품 출시 양식 작성 · 고치기 (proposal_form.js) ----------
   async function editForm(j) {
     const p = j ? j.p : null, F = j ? j.form : null;
     if (!P.staff.length) { try { const l = await A.api('/api/proposals'); P.staff = l.staff; P.files = l.files; P.limit = l.limit; } catch (e) { A.showErr(e); return; } }
@@ -257,7 +257,7 @@
     const p = j ? j.p : null, files = j ? j.files.slice() : [], add = [], drop = new Set();
     let all = !p || p.target === 'all', picked = new Set(p && p.target !== 'all' ? p.target : []);
     const fileRows = () => `${files.filter((f) => !drop.has(f.id)).map((f) => `<li><i>${esc(kindOf(f))}</i><span>${esc(f.name)}</span><span class="sub">${size(f.size)}</span><button type="button" class="pp-link" data-drop="${f.id}">빼기</button></li>`).join('')}${add.map((f, i) => `<li><i>${esc(kindOf(f))}</i><span>${esc(f.name)}</span><span class="sub">${size(f.size)} · 새로 올림</span><button type="button" class="pp-link" data-undo="${i}">빼기</button></li>`).join('')}`;
-    A.openModal(`<h3>${p ? '제안서 수정' : '제안서 올리기'}</h3>
+    A.openModal(`<h3>${p ? '제안서 수정' : '제안서 작성'}</h3>
       <div class="field"><label for="ppTitle">제목</label><input type="text" id="ppTitle" maxlength="100" value="${p ? esc(p.title) : ''}"></div>
       <div class="field"><label for="ppNote">설명 <span class="sub">선택</span></label><textarea id="ppNote" class="pp-ta" rows="3" maxlength="2000">${p ? esc(p.note) : ''}</textarea></div>
       <div class="field"><label>파일 <span class="sub">PDF·워드·엑셀·파워포인트·한글·텍스트·사진, 하나에 ${P.limit.mb}MB까지, ${P.limit.files}개까지</span></label>
