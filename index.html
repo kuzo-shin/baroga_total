@@ -2109,7 +2109,6 @@
                 if (listEl) listEl.innerHTML = R.live.filter(r => r.left <= 30).map(row).join('') + (R.gone.length ? `<div class="px-2.5 py-2 rounded-lg border border-stone-200 text-xs leading-relaxed text-stone-600"><b class="text-stone-800">현재고 없음 (${R.days}일 안에 쓴 품목)</b><br>${R.gone.map(r => escapeHtml(r.item)).join(' · ')}</div>` : '') + `<div class="px-2.5 py-1 text-xs text-stone-500">남은 일수 = 현재고 ÷ 최근 ${R.days}일 하루 평균 사용량(쉬는 날 포함). 30일 넘게 남은 품목은 뺐습니다.</div>`;
                 return;
             }
-            subEl.title = '';
             const orderBy = {}, useBy = {};
             ordersData.forEach(o => { const m = String(o.date || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) orderBy[m] = (orderBy[m] || 0) + (getOrderLineAmounts(o).totalAmt || 0); });
             usageLogsData.forEach(u => { const m = String(u.date || '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) useBy[m] = (useBy[m] || 0) + (parseFloat(u.totalAmt) || 0); });
@@ -2124,6 +2123,7 @@
             const ctx = canvas.getContext('2d');
             if (mainChartInstance) { mainChartInstance.destroy(); mainChartInstance = null; }
             const titleEl = document.getElementById('chartCardTitle'), subEl = document.getElementById('chartCardSub');
+            subEl.title = '';
             const isUsage = activeWorkspace === 'USAGE', uTabs = document.getElementById('usageChartTabsWrap'), uList = document.getElementById('usageRunoutList');
             if (uTabs) { uTabs.classList.toggle('hidden', !isUsage); uTabs.classList.toggle('grid', isUsage); }
             const showList = isUsage && usageChartMode === 'RUNOUT';
